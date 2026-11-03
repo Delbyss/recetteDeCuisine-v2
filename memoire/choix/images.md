@@ -129,7 +129,7 @@ Le gel de la photo publiée est aussi décrit dans publication-concurrence ; les
 
 ### IMG-20 — Largeur et hauteur retirées de Img
 - Statut : actif
-- Source : 2026-11-03 (session Claude, refonte V2) ; pas de git en V2
+- Source : 2026-11-03 (session Claude, refonte V2) ; commit `63c1d89` (socle)
 - Choix : Supprimer `largeur`/`hauteur` de `Img` et de `ImgLectureDto` (absents des DTO d'écriture et de modification). Le contrôle des dimensions au décodage (`max-dimension`, IMG sur la validation du fichier) reste inchangé.
 - Pourquoi : Aucune logique du back ne les relisait (seulement écrites à l'upload par `LocalImageStorage` dans Old et exposées en lecture) ; le front lit les dimensions sur l'image elle-même si besoin.
 - Code : `Img` (persistance/entities), `ImgLectureDto` (api/dtos/img).
@@ -137,7 +137,7 @@ Le gel de la photo publiée est aussi décrit dans publication-concurrence ; les
 
 ### IMG-21 — Image facultative pour Personne et Recette
 - Statut : actif
-- Source : 2026-11-03 (session Claude, refonte V2) ; pas de git en V2
+- Source : 2026-11-03 (session Claude, refonte V2) ; commit `63c1d89` (socle)
 - Choix : `Personne.img` et `Recette.img` deviennent nullables (`@NotNull` retiré, `optional = true`, colonne `img_id` nullable). Les DTO gardent leur `@CopieContraintes.Include(sourceField = "img", only = NotNull)`, qui ne copie plus rien.
 - Pourquoi : Simplifier ; plus besoin d'une image système imposée à chaque profil ou recette.
 - Suite : `DefaultImageProvider` supprimé le même jour (plus d'image STANDARD imposée à l'inscription : sans choix, `img = null`).

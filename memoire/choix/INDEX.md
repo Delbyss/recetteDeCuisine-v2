@@ -176,7 +176,7 @@ OUT-12 — Pipeline javac/MapStruct puis ASM avant tests et JAR — actif
 OUT-13 — Maven Wrapper partagé et lancement depuis tout IDE — actif
 OUT-14 — DevTools déclenché après transformation finale — actif
 OUT-15 — Javadoc et bilans de traitement visibles — actif
-OUT-16 — Tests uniquement sur demande ou accord ciblé — actif
+OUT-16 — Tests uniquement sur demande ou accord ciblé — remplacé par OUT-26
 OUT-17 — Audit point par point et accord avant correction — actif
 OUT-18 — Réponses brèves, vérifiées et profondeur adaptée — actif
 OUT-19 — Architecture flexible sans refonte standard imposée — actif
@@ -185,6 +185,8 @@ OUT-21 — Préserver fichiers et changements d’autres travaux — actif
 OUT-22 — Distinguer vérification H2 et PostgreSQL réel — actif
 OUT-23 — Copieur renommé copiecontraintes, doc courte + Javadoc — actif
 OUT-24 — Copieur aligné sur Bean Validation : propriété = attribut + getters — actif
+OUT-25 — Rangement cohérent des couches par domaine — actif
+OUT-26 — Tests ciblés quand utiles, jamais systématiques — actif
 
 ## À ne pas reproposer
 

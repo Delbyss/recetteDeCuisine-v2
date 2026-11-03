@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rapport de reprise V2 — 2026-11-03</title>
+<style>
+:root {
+  --bg: #f7f7f4; --card: #fff; --ink: #1f2328; --muted: #646b75; --line: #dcdcd5; --soft: #eef0f2;
+  --accent: #2f5d8a; --ok: #1d7a3e; --ok-bg: #e5f4ea; --warn: #9a5b00; --warn-bg: #fbf0dc;
+  --bad: #a4302a; --bad-bg: #f8e3e1; --code: #f0f1ee;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #16181b; --card: #202328; --ink: #e5e5e5; --muted: #9aa1aa; --line: #363a41; --soft: #2a2e34;
+    --accent: #7fb0e0; --ok: #5fcf85; --ok-bg: #1b3324; --warn: #f0b35a; --warn-bg: #3a2c14;
+    --bad: #f08a80; --bad-bg: #3d1f1c; --code: #2a2d32;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 system-ui, sans-serif; }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 16px 64px; }
+header { padding: 28px 0 8px; }
+h1 { font-size: 24px; margin: 0 0 4px; }
+h2 { font-size: 20px; margin: 40px 0 10px; padding-top: 10px; border-top: 2px solid var(--line); }
+h3 { font-size: 16.5px; margin: 26px 0 8px; }
+p { margin: 6px 0 10px; }
+.muted { color: var(--muted); }
+nav { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); padding: 8px 0; font-size: 13.5px; }
+nav .wrap { padding-bottom: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+nav b { color: var(--muted); font-weight: 600; }
+a { color: var(--accent); }
+code { background: var(--code); border-radius: 4px; padding: 1px 5px; font: 13px ui-monospace, monospace; }
+pre { background: var(--code); border-radius: 6px; padding: 10px 12px; overflow-x: auto; font: 13px/1.45 ui-monospace, monospace; }
+.box { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; margin: 12px 0; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+.stat { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
+.stat b { display: block; font-size: 22px; }
+.stat span { color: var(--muted); font-size: 13px; }
+.table { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 8px; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 7px 10px; border-bottom: 1px solid var(--line); }
+th { background: var(--soft); font-weight: 600; }
+tr:last-child td { border-bottom: 0; }
+.tag { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 4px; padding: 0 6px; white-space: nowrap; }
+.t-ok { background: var(--ok-bg); color: var(--ok); }
+.t-warn { background: var(--warn-bg); color: var(--warn); }
+.t-bad { background: var(--bad-bg); color: var(--bad); }
+.t-info { background: var(--soft); color: var(--muted); }
+.todo { border-left: 4px solid var(--warn); }
+.todo.haute { border-left-color: var(--bad); }
+.todo.basse { border-left-color: var(--line); }
+.todo h3 { margin-top: 2px; }
+.todo dl { margin: 4px 0; display: grid; grid-template-columns: 110px 1fr; gap: 4px 12px; }
+.todo dt { color: var(--muted); font-weight: 600; }
+.todo dd { margin: 0; }
+details { margin: 8px 0; }
+summary { cursor: pointer; color: var(--accent); }
+ul { margin: 4px 0 10px; padding-left: 22px; }
+li { margin: 2px 0; }
+@media (max-width: 560px) { .todo dl { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<nav><div class="wrap">
+  <b>Partie A — fait</b>
+  <a href="#resume">Résumé</a><a href="#a1">Repositories</a><a href="#a2">Services</a><a href="#a3">Contrôleurs</a>
+  <a href="#a4">Auth</a><a href="#a5">Erreurs</a><a href="#a6">Choix à valider</a><a href="#a7">Vérifications</a>
+  <b>Partie B — à faire</b>
+  <a href="#b">Liste</a>
+</div></nav>
+
+<div class="wrap">
+<header>
+  <h1>Rapport de reprise V2</h1>
+  <p class="muted">2026-11-03 · services, contrôleurs et authentification repris de <code>recetteDeCuisineOld</code> dans la nouvelle structure · images, publication et contenu imbriqué volontairement laissés de côté.</p>
+</header>
+
+<section id="resume">
+  <div class="grid">
+    <div class="stat"><b>Compile</b><span>code principal OK (MapStruct + copieur, 37 DTO)</span></div>
+    <div class="stat"><b>67 / 67</b><span>scénario HTTP réel sur PostgreSQL</span></div>
+    <div class="stat"><b>167 / 171</b><span>tests du guide lancés ; les 4 échecs sont attendus</span></div>
+    <div class="stat"><b>170 → 25</b><span>erreurs de compilation du guide (restent : images, publication)</span></div>
+  </div>
+  <div class="box">
+    <b>Git (local, rien n'est poussé)</b> — <code>63c1d89</code> état avant reprise · <code>68de96e</code> reprise du code.
+    <ul>
+      <li>Voir tout ce qui a changé : <code>git diff 63c1d89 68de96e --stat</code>, puis <code>git diff 63c1d89 68de96e -- &lt;fichier&gt;</code></li>
+      <li>Annuler un seul fichier : <code>git checkout 63c1d89 -- &lt;fichier&gt;</code> · Annuler toute la reprise : <code>git revert 68de96e</code></li>
+    </ul>
+    <span class="muted">Pas de remote : ce dépôt n'a aucun lien avec le GitHub de Old.</span>
+  </div>
+</section>
+
+<h2>Partie A — ce que j'ai fait</h2>
+<p class="muted">Tout vient de Old, adapté aux nouveaux packages et aux décisions du jour : image facultative (IMG-21), pas d'image par défaut, catégories en enum. Quand j'ai changé quelque chose par rapport à Old, c'est listé en <a href="#a6">A6</a>.</p>
+
+<h3 id="a1">A1. Repositories — requêtes ajoutées</h3>
+<p>Seulement ce qu'utilisent les services repris. Ce sont les mêmes requêtes que dans Old.</p>
+<div class="table"><table>
+  <tr><th>Repository</th><th>Méthode</th><th>Sert à</th></tr>
+  <tr><td rowspan="3"><code>PersonneRepository</code></td><td><code>findByAdresseMail</code></td><td>connexion (chargement du compte par mail)</td></tr>
+  <tr><td><code>existsByAdresseMail</code>, <code>existsByAdresseMailAndIdNot</code></td><td>mail unique : 409 clair avant la contrainte SQL</td></tr>
+  <tr><td><code>findForTokenUpdate</code> (verrou d'écriture)</td><td>sérialise les refresh d'un même compte (pas deux rotations simultanées)</td></tr>
+  <tr><td><code>ConsultationRepository</code></td><td><code>findAllByPersonne_Id</code>, <code>countByPersonne_Id</code></td><td>liste des consultations : seulement les miennes</td></tr>
+  <tr><td><code>EtapeRepository</code></td><td><code>isOrderTaken</code></td><td>un seul ordre par recette (sans flusher l'entité en cours de modification)</td></tr>
+  <tr><td><code>TagRepository</code></td><td><code>findByNom</code></td><td>tag partagé : un nom déjà existant est réutilisé</td></tr>
+  <tr><td><code>RefreshTokenRepository</code></td><td><code>findPersonneIdByTokenHash</code>, <code>findByTokenHash</code>, <code>revokeAllByFamily</code></td><td>rotation et révocation des refresh</td></tr>
+</table></div>
+<p class="muted">Non repris : les 6 requêtes d'image de Old (<code>findVisible</code>, <code>isReferenced</code>…) → <a href="#b-images">B4</a>.</p>
+
+<h3 id="a2">A2. Services — règles implémentées</h3>
+<div class="box">
+  <b>Socle commun</b> (<code>service/commons</code>)
+  <ul>
+    <li><b><code>AbstractService</code></b>, déroulé de chaque opération :
+      <ul>
+        <li><b>création</b> : <code>checkCreate</code> → <code>prepareSave</code> → <code>prepareCreate</code> → enregistrement ;</li>
+        <li><b>PUT/PATCH</b> : chargement (droit de lecture) → droit d'écriture <i>avant</i> → modification → droit d'écriture <i>après</i> (on ne peut pas déplacer un élément vers la recette d'autrui) → références → enregistrement ;</li>
+        <li><b>suppression</b> : chargement → droit d'écriture → suppression.</li>
+      </ul>
+      Un identifiant absent ou incomplet donne 400, un introuvable donne 404. Les lectures se font en transaction <code>readOnly</code>.</li>
+    <li><b><code>AbstractRecipeContentService</code></b> : les listes et les comptages sont filtrés <b>en SQL</b>, sur les recettes PUBLIC et les miennes. Il sert à Recette, Étape, Ingrédient, Ustensile, RecetteTag et Avis.</li>
+  </ul>
+</div>
+<div class="table"><table>
+  <tr><th>Service</th><th>Règles propres</th></tr>
+  <tr><td><code>PersonneServiceImpl</code></td><td>Mail normalisé (espaces retirés, minuscules) avant enregistrement · mail déjà pris → <span class="tag t-warn">409</span> <code>KnownConflict.MAIL</code></td></tr>
+  <tr><td><code>InscriptionServiceImpl</code></td><td>Mot de passe : au moins 8 caractères, pas blanc, au plus 72 octets UTF-8 (limite de BCrypt), sinon <span class="tag t-warn">400</span> · seul le hachage BCrypt est stocké · sans <code>imgId</code>, pas d'image (IMG-21)</td></tr>
+  <tr><td><code>RecetteServiceImpl</code></td><td>L'auteur est toujours la personne connectée (imposé par <code>checkCreate</code>, jamais lu dans le JSON) · <code>datePublication</code> est fixée par le serveur au premier passage en PUBLIC, puis jamais effacée ni modifiable (vérifié : PRIVE → PUBLIC garde la même date)</td></tr>
+  <tr><td><code>EtapeServiceImpl</code></td><td>Ordre déjà utilisé dans la recette → <span class="tag t-warn">409</span> <code>STEP_ORDER</code></td></tr>
+  <tr><td><code>IngredientServiceImpl</code>, <code>UstensileServiceImpl</code></td><td>Aucune règle propre (seulement le socle commun)</td></tr>
+  <tr><td><code>TagServiceImpl</code></td><td>POST = « trouver ou créer » : un nom existant est réutilisé <span class="tag t-ok">200</span>, sinon le tag est créé <span class="tag t-ok">201</span> · il faut être connecté · un tag ne se modifie ni ne se supprime</td></tr>
+  <tr><td><code>RecetteTagServiceImpl</code>, <code>AvisServiceImpl</code></td><td>Même clé composée déjà présente → <span class="tag t-warn">409</span>. Sans ce contrôle, <code>save</code> écraserait la ligne existante.</td></tr>
+  <tr><td><code>ConsultationServiceImpl</code></td><td>Doublon → <span class="tag t-warn">409</span> · liste et comptage : seulement les miennes · lire ou supprimer la consultation d'autrui → <span class="tag t-bad">403</span>, qu'elle existe ou non (ça ne révèle rien)</td></tr>
+  <tr><td><code>RefreshTokenServiceImpl</code></td><td>Voir <a href="#a4">A4</a></td></tr>
+</table></div>
+
+<h3 id="a2p">A2 bis. <code>ResourcePermissions</code> — qui a le droit de faire quoi</h3>
+<div class="table"><table>
+  <tr><th>Ressource</th><th>Lire</th><th>Créer</th><th>Modifier / supprimer</th></tr>
+  <tr><td>Personne</td><td>tout le monde (sans le mail)</td><td>tout le monde (inscription)</td><td>soi-même</td></tr>
+  <tr><td>Recette</td><td>PUBLIC, ou j'en suis l'auteur ; sinon <span class="tag t-info">404</span></td><td>connecté (auteur = moi)</td><td>l'auteur</td></tr>
+  <tr><td>Ingrédient, Étape, Ustensile, RecetteTag</td><td>comme leur recette</td><td>l'auteur de la recette</td><td>l'auteur de la recette</td></tr>
+  <tr><td>Tag</td><td>tout le monde</td><td>connecté</td><td><span class="tag t-bad">interdit</span></td></tr>
+  <tr><td>Avis</td><td>comme sa recette</td><td>la personne de la clé, sur une recette visible</td><td>la personne de la clé</td></tr>
+  <tr><td>Consultation</td><td>la personne de la clé, sinon <span class="tag t-bad">403</span></td><td>la personne de la clé, sur une recette visible</td><td>la personne de la clé</td></tr>
+</table></div>
+<p class="muted">Une recette privée d'autrui répond 404, comme si elle n'existait pas. Pas propriétaire : 403. Les règles d'image de Old ne sont pas reprises (<a href="#b-images">B4</a>).</p>
+
+<h3 id="a3">A3. Contrôleurs — routes remises en place</h3>
+<p><code>CrudControllerSupport</code> regroupe la plomberie (lister, lire, créer, remplacer, modifier, supprimer, contrôle des identifiants). <code>PatchSupport</code> valide <b>uniquement les champs envoyés</b> d'un PATCH, avant tout appel au service : un champ absent n'est pas touché, un champ à <code>null</code> est vidé.</p>
+<div class="table"><table>
+  <tr><th>Route <code>/api/v1/…</code></th><th>Méthodes</th><th>Accès</th><th>Particularités</th></tr>
+  <tr><td><code>personnes/</code>, <code>personnes/{id}/</code></td><td>GET · POST · PUT · PATCH · DELETE</td><td>GET et POST publics ; le reste : soi-même</td><td>POST = inscription (mot de passe haché, jamais renvoyé)</td></tr>
+  <tr><td><code>recettes/</code>, <code>recettes/{id}/</code></td><td>GET · POST · PUT · PATCH · DELETE</td><td>GET public (filtré) ; écriture : auteur</td><td>la liste renvoie le résumé, le détail inclut ingrédients, étapes et ustensiles · listes imbriquées du corps ignorées → <a href="#b-contenu">B1</a></td></tr>
+  <tr><td><code>ingredients/</code>, <code>etapes/</code>, <code>ustensiles/</code> (+ <code>{id}/</code>)</td><td>GET · POST · PUT · PATCH · DELETE</td><td>GET public (filtré) ; écriture : auteur de la recette</td><td>—</td></tr>
+  <tr><td><code>tags/</code>, <code>tags/{id}/</code></td><td>GET · POST</td><td>GET public ; POST connecté</td><td>201 si créé, 200 si réutilisé ; PUT/PATCH/DELETE n'existent pas (405)</td></tr>
+  <tr><td><code>recette-tags/{recetteId}/{tagId}/</code></td><td>GET · POST · PUT · PATCH · DELETE</td><td>GET public (filtré) ; écriture : auteur de la recette</td><td rowspan="3">Clé composée : en PUT, les ID du corps doivent être ceux du chemin ; en PATCH, s'ils sont présents aussi (sinon 400)</td></tr>
+  <tr><td><code>avis/{personneId}/{recetteId}/</code></td><td>GET · POST · PUT · PATCH · DELETE</td><td>GET public (filtré) ; écriture : la personne</td></tr>
+  <tr><td><code>consultations/{personneId}/{recetteId}/</code></td><td>GET · POST · PUT · PATCH · DELETE</td><td>connecté, uniquement les siennes</td></tr>
+  <tr><td><code>auth/…</code></td><td colspan="3">voir <a href="#a4">A4</a></td></tr>
+</table></div>
+<p class="muted"><code>ImgController</code> reste vide (<a href="#b-images">B4</a>). La doc Swagger publie 22 routes : 18 CRUD + 4 auth.</p>
+
+<h3 id="a4">A4. Authentification (<code>auth/</code>)</h3>
+<div class="table"><table>
+  <tr><th>Route / fichier</th><th>Comportement</th></tr>
+  <tr><td><code>POST auth/login/</code></td><td>Mail (insensible à la casse) + mot de passe → JWT de 15 min (en-tête et corps) + cookie refresh <code>HttpOnly</code>, <code>SameSite=Strict</code>, 7 jours, limité à <code>/api/v1/auth/</code></td></tr>
+  <tr><td><code>POST auth/refresh/</code></td><td>Rotation : nouveau JWT et nouveau refresh. Rejouer un ancien refresh révoque toute la famille → 401 (vérifié)</td></tr>
+  <tr><td><code>GET auth/me/</code></td><td>Mon compte, avec le mail (le seul endroit où il est visible)</td></tr>
+  <tr><td><code>POST auth/logout/</code></td><td>Révoque la famille de refresh ; le JWT déjà émis reste valable jusqu'à son expiration</td></tr>
+  <tr><td><code>jwt/AuthJwtFilter</code></td><td>Seul <code>Authorization: Bearer</code> authentifie. Le compte est rechargé à chaque requête : un compte supprimé ou archivé est refusé tout de suite (vérifié : 401 après suppression)</td></tr>
+  <tr><td><code>config/AuthOriginFilter</code></td><td>Protection CSRF des 3 routes à cookie : JSON obligatoire et même origine</td></tr>
+  <tr><td><code>config/ApiSecurityConfig</code></td><td>GET public, sauf <code>auth/me/</code> et <code>consultations/</code> · POST public : inscription, login, refresh, logout · tout le reste demande d'être connecté · sans session HTTP</td></tr>
+  <tr><td><code>config/SecurityErrorHandlers</code></td><td>Les erreurs levées dans les filtres ont le même format JSON que celles de MVC</td></tr>
+  <tr><td><code>refresh/RefreshTokenServiceImpl</code></td><td>Seul le hachage SHA-256 est stocké ; familles de jetons ; expiration glissante ; verrou du compte</td></tr>
+</table></div>
+<p class="muted"><code>JWT_SECRET</code> doit être présent dans <code>back/recetteCuisine/.env</code> (c'est le cas) : l'application refuse de démarrer sans lui.</p>
+
+<h3 id="a5">A5. <code>GlobalExceptionHandler</code> — découpé par couche d'origine</h3>
+<p>C'est le même comportement que dans Old, mais rangé en 4 blocs délimités par des commentaires <code>// ===== …</code>. On sait ainsi où chercher, et d'où vient chaque message.</p>
+<div class="table"><table>
+  <tr><th>Bloc</th><th>Erreurs traitées</th><th>Statut</th><th>D'où vient le message</th></tr>
+  <tr><td><b>1. CONTRÔLEUR / DTO</b></td><td>corps <code>@Valid</code>, paramètres validés, PATCH partiel, JSON illisible, mauvais type dans l'URL, paramètre absent</td><td>400 + liste <code>errors[]</code> (champ, message)</td><td>annotations des DTO (copiées des entités)</td></tr>
+  <tr><td><b>2. SERVICE</b></td><td>exceptions métier, contraintes SQL connues, conflits de version et de verrou</td><td>400 · 401 · 403 · 404 · 409</td><td><code>service/commons/exceptions</code> et <code>KnownConflict</code>, à retravailler là</td></tr>
+  <tr><td><b>3. AUTH</b></td><td>Spring Security levé pendant MVC</td><td>401 · 403</td><td>messages fixes de <code>ApiProblemResponses</code>, identiques à ceux des filtres</td></tr>
+  <tr><td><b>4. SPRING / 500</b></td><td>404/405/415 natifs, puis tout l'imprévu</td><td>4xx natifs · 500</td><td>message générique ; la cause reste dans les logs</td></tr>
+</table></div>
+<pre>{ "status": 400, "title": "Bad Request", "detail": "Les données fournies sont invalides.",
+  "instance": "/api/v1/recettes/1/",
+  "errors": [ { "field": "portions", "message": "Le nombre de portions doit être supérieur à zéro." } ] }</pre>
+
+<h3 id="a6">A6. Choix et écarts par rapport à Old — à valider ou annuler</h3>
+<div class="table"><table>
+  <tr><th>#</th><th>Changement</th><th>Pourquoi</th></tr>
+  <tr><td>1</td><td><code>ApiSecurityConfig</code> : <code>passwordEncoder()</code>, <code>authenticationManager()</code> et <code>authClock()</code> passés en <code>public</code></td><td>Avec le rangement de <code>auth/</code> en sous-dossiers, le test du dossier parent ne pouvait plus y accéder. Aucun effet sur l'application.</td></tr>
+  <tr><td>2</td><td>Gestionnaire d'erreurs : <code>@ExceptionHandler(BusinessException.class)</code> au lieu de la liste des 5 sous-classes</td><td>Même résultat, et une future exception métier est prise en compte sans y penser.</td></tr>
+  <tr><td>3</td><td>Recette : plus de <code>getDetail</code>, <code>createComplete</code>, <code>updateComplete</code> ; CRUD standard</td><td>Ces méthodes servaient au contenu imbriqué et à la publication, laissés de côté. Le détail est converti dans le contrôleur grâce à open-in-view (<a href="#b-osiv">B6</a>).</td></tr>
+  <tr><td>4</td><td>Étape, Ingrédient, Ustensile, RecetteTag héritent directement de <code>AbstractRecipeContentService</code> ; <code>AbstractRecipeElementService</code>, <code>RecettePublication</code> et <code>RecetteContenuUpdater</code> restent des squelettes vides</td><td>Leur seul rôle dans Old était le gel après publication (<a href="#b-publication">B2</a>) et le contenu imbriqué (<a href="#b-contenu">B1</a>).</td></tr>
+  <tr><td>5</td><td><code>ResourcePermissions</code> sans les 3 règles d'image ; l'inscription n'exige plus une image STANDARD</td><td>Le principe des images a changé (IMG-21) ; à redéfinir ensemble (<a href="#b-images">B4</a>).</td></tr>
+  <tr><td>6</td><td>Deux tests adaptés, <b>uniquement leur scan de packages</b> : <code>MapperErrorHandlingTest</code> (cherche maintenant à partir de <code>DtoMapperConfig</code>) et <code>RefreshTokenPersistenceTest</code> (ajout de <code>auth/refresh</code>)</td><td>Le premier était cassé par le rangement des mappers d'aujourd'hui ; le second par <code>RefreshToken</code>, rangé hors de <code>persistance/</code>. Aucun autre test modifié.</td></tr>
+  <tr><td>7</td><td>Imports triés (projet d'abord) dans les fichiers repris</td><td>Lisibilité ; aucun effet sur le comportement.</td></tr>
+</table></div>
+
+<h3 id="a7">A7. Vérifications faites</h3>
+<div class="table"><table>
+  <tr><th>Contrôle</th><th>Résultat</th></tr>
+  <tr><td>Compilation <code>sh mvnw process-classes</code></td><td><span class="tag t-ok">OK</span> MapStruct et copieur (37 DTO)</td></tr>
+  <tr><td>Compilation du guide <code>-Pguide test-compile</code></td><td>170 → <b>25</b> erreurs : 23 images, 2 constructeurs qui attendent <code>RecettePublication</code> ou <code>RecetteContenuUpdater</code></td></tr>
+  <tr><td>Tests <code>-Pguide</code>, sans les 8 classes qui ne compilent pas encore (pom modifié le temps du test, puis restauré par git)</td><td><b>167 / 171</b> <span class="tag t-ok">OK</span>. Les 4 échecs d'<code>ApiControllersTest</code> sont attendus : 2 comptent des appels à <code>updateComplete</code> (<a href="#b-contenu">B1</a>), 1 attend un 400 sur <code>imgId: null</code> (autorisé depuis IMG-21), 1 attend 22 routes alors qu'il en manque 4, celles des images (<a href="#b-images">B4</a>)</td></tr>
+  <tr><td>Scénario HTTP sur PostgreSQL (jar lancé puis arrêté)</td><td><b>67 / 67</b> <span class="tag t-ok">OK</span> · aucune erreur 500 dans le journal</td></tr>
+</table></div>
+<details><summary>Détail des 67 contrôles du scénario</summary>
+<ul>
+  <li><b>Inscription et connexion</b> : inscription 201 sans mail ni mot de passe dans la réponse · même mail avec une autre casse → 409 · mot de passe trop court → 400 · mail entouré d'espaces → 400 (<code>@Email</code>) · login avec le mail en majuscules → 200 · mauvais mot de passe → 401 · <code>me/</code> → mail normalisé · sans jeton ou avec un jeton faux → 401</li>
+  <li><b>Recette</b> : création sans jeton → 401 · auteur imposé · recette privée invisible en anonyme et pour Bob (404) · liste anonyme filtrée (0 puis 1) · PATCH de Bob : 404 si la recette est privée, 403 si elle est publique · <code>portions: 0</code> → 400 avec le champ · passage en PUBLIC → date fixée et conservée après PRIVE → PUBLIC · JSON cassé → 400 · <code>/recettes/abc/</code> → 400 · route inconnue → 404 · DELETE sur <code>tags/</code> → 405</li>
+  <li><b>Contenu</b> : étape 201 puis même ordre → 409 · ingrédient de Bob → 403 · recette inexistante → 404 · le détail montre 1 étape et 1 ingrédient</li>
+  <li><b>Tags</b> : anonyme → 401 · nouveau → 201 · existant → 200 même id · lien recette-tag 201 puis doublon → 409</li>
+  <li><b>Avis et consultations</b> : avis au nom d'Alice posté par Bob → 403 · avis 201 puis doublon → 409 · 9 étoiles → 400 · consultation 201 · Bob en voit 1, Alice 0 · consultation de Bob lue par Alice → 403 · anonyme → 401</li>
+  <li><b>Personne</b> : PATCH du profil de Bob par Alice → 403 · PATCH de son propre pseudo → 200</li>
+  <li><b>Refresh</b> : rotation 200 · rejeu → 401 · logout 204</li>
+  <li><b>Suppression</b> : par Bob → 403 · par Alice → 204, avis supprimés avec la recette</li>
+  <li><b>Doc</b> : <code>/v3/api-docs</code> 200, 22 routes · PATCH sans champ obligatoire (<code>GlobalSchema</code> actif) · POST : <code>titre</code> obligatoire</li>
+</ul>
+</details>
+
+<h2 id="b">Partie B — ce qu'il reste à mettre en place</h2>
+<p class="muted">Classé par priorité. Pour chaque point : ce que j'ai constaté (vérifié ou lu dans le code), les couches touchées, et une piste (recommandation en premier).</p>
+
+<div class="box todo haute" id="b-contenu">
+  <h3>B1. Contenu imbriqué de la recette <span class="tag t-bad">haute</span></h3>
+  <dl>
+    <dt>Constat</dt><dd><code>RecetteEcritureDto</code> et <code>RecetteModificationDto</code> acceptent <code>ingredients</code>, <code>etapes</code> et <code>ustensiles</code>, mais ces listes sont <b>ignorées sans erreur</b> (lu dans le code : le mapper ne les copie pas). Le contenu se gère aujourd'hui par <code>/ingredients/</code>, <code>/etapes/</code> et <code>/ustensiles/</code>.</dd>
+    <dt>Touche</dt><dd>DTO ou service Recette, contrôleur Recette</dd>
+    <dt>Pistes</dt><dd><b>A (simple)</b> : retirer ces listes des DTO d'écriture et les garder en lecture. Le front envoie la recette, puis ses éléments un par un.<br><b>B</b> : reprendre <code>RecetteContenuUpdater</code> de Old (146 lignes : synchronisation par id, réordonnancement des étapes). Utile seulement si le front veut tout enregistrer d'un coup.</dd>
+  </dl>
+</div>
+
+<div class="box todo haute" id="b-publication">
+  <h3>B2. Publication : gel du contenu et archivage <span class="tag t-bad">haute</span></h3>
+  <dl>
+    <dt>Constat</dt><dd>Une recette publiée reste <b>entièrement modifiable</b>, contenu compris. Un DELETE la <b>supprime physiquement</b> avec ses avis, consultations et tags (vérifié dans le scénario). Dans Old : gel après première publication (PUB-05), archivage au lieu de la suppression (PUB-07), verrous contre les écritures simultanées.</dd>
+    <dt>Touche</dt><dd><code>RecetteServiceImpl</code>, services du contenu (via <code>AbstractRecipeElementService</code>), <code>RecettePublication</code> · tests <code>RecettePublicationApiTest</code> (9)</dd>
+    <dt>Pistes</dt><dd>Version simple d'abord : (1) DELETE d'une recette déjà publiée → <code>etat = ARCHIVE</code> ; (2) refuser toute modification du contenu si <code>datePublication != null</code>. Les verrous pessimistes de Old viendront après, si besoin.</dd>
+  </dl>
+</div>
+
+<div class="box todo haute" id="b-personne">
+  <h3>B3. Supprimer un compte qui a des recettes → erreur 500 <span class="tag t-bad">haute</span></h3>
+  <dl>
+    <dt>Constat</dt><dd><b>Vérifié</b> : <code>DELETE /personnes/{id}/</code> d'une personne qui a une recette répond 500 (contrainte <code>fk_recettes_auteur</code>). Il en va de même avec un avis, une consultation ou une image (lu dans le code, non testé : aucune cascade sur ces liens). Un compte vide se supprime normalement (204). C'est le point F05 « comptes » de l'audit, encore à arbitrer.</dd>
+    <dt>Touche</dt><dd><code>PersonneServiceImpl</code> (et éventuellement <code>KnownConflict</code>)</dd>
+    <dt>Pistes</dt><dd><b>A</b> : archiver au lieu de supprimer (<code>Personne.archive</code> existe, et la connexion refuse déjà un compte archivé). <b>B</b> : répondre 409 « supprimez d'abord vos recettes ». <b>C</b> : tout supprimer en cascade (perte des recettes et avis).</dd>
+  </dl>
+</div>
+
+<div class="box todo haute" id="b-images">
+  <h3>B4. Module image — à repenser <span class="tag t-warn">réflexion</span></h3>
+  <dl>
+    <dt>Constat</dt><dd>Aucune route image. <code>ImgService(Impl)</code>, <code>LocalImageStorage</code>, <code>ImageSanitizer</code> et <code>ImageProperties</code> sont vides. <code>imgId</code> accepte <b>n'importe quelle image existante, sans contrôle</b> de droit. Comme l'API ne permet de créer aucune image aujourd'hui, il n'y a pas de risque immédiat.</dd>
+    <dt>À décider</dt><dd>
+      <ul>
+        <li><code>isUtilisee</code> : une image utilisée par un profil ou une recette ne se supprime pas (ta note du 03/11).</li>
+        <li>Quelles images peut-on attribuer à son profil ou à sa recette ? Dans Old : une STANDARD, ou une des siennes.</li>
+        <li>Visibilité, via la formule <code>publicAccessible</code>.</li>
+        <li>Routes d'upload, de remplacement et de lecture du fichier.</li>
+        <li>Requêtes de repository associées.</li>
+      </ul>
+    </dd>
+    <dt>Tests</dt><dd><code>ImageApiTest</code>, <code>ImgServiceDeletionTest</code>, <code>ImageSanitizerTest</code> et une partie de <code>JwtAuthenticationTest</code> (23 des 25 erreurs restantes du guide)</dd>
+  </dl>
+</div>
+
+<div class="box todo" id="b-associations">
+  <h3>B5. Associations : avis, favoris, consultations <span class="tag t-warn">moyenne</span></h3>
+  <dl>
+    <dt>Constat</dt><dd>
+      <ul>
+        <li>Pas de route « avis d'une recette » : <code>GET /avis/</code> renvoie tous les avis visibles, paginés. Pour les tags d'une recette, il n'y a que <code>GET /recette-tags/</code> (tous les liens) ; ils ne figurent pas dans le détail.</li>
+        <li><b>F07</b> : aucune route n'enregistre une vue. <code>Consultation.enregistrerVue()</code> n'est jamais appelée, et un POST ne remplit pas <code>dateDerniereVue</code>.</li>
+        <li><b>F08</b> : modifier un favori dont la recette est devenue privée → 404 (lu dans le code). Le retrait par DELETE fonctionne.</li>
+        <li>Compteur public de vues : toujours une idée notée.</li>
+      </ul>
+    </dd>
+    <dt>Touche</dt><dd>repositories (requête par recette), services Avis/Consultation, contrôleurs</dd>
+    <dt>Pistes</dt><dd>Un filtre <code>?recetteId=</code> sur <code>GET /avis/</code> et <code>/recette-tags/</code> (une <code>Specification</code>, la même que la visibilité). Pour F07 : enregistrer la vue dans <code>GET /recettes/{id}/</code> si l'utilisateur est connecté, ou une route dédiée.</dd>
+  </dl>
+</div>
+
+<div class="box todo" id="b-osiv">
+  <h3>B6. open-in-view <span class="tag t-warn">moyenne</span></h3>
+  <dl>
+    <dt>Constat</dt><dd>Par défaut, Spring garde la session JPA ouverte pendant toute la requête et le signale au démarrage (avertissement). Le détail d'une recette, qui charge ingrédients, étapes et ustensiles après le service, en dépend.</dd>
+    <dt>Pistes</dt><dd><b>A</b> : le garder et l'écrire explicitement (<code>spring.jpa.open-in-view: true</code> dans <code>application.yaml</code>, ce qui fait taire l'avertissement). <b>B</b> : le désactiver et convertir le détail dans le service, comme le <code>getDetail</code> de Old.</dd>
+  </dl>
+</div>
+
+<div class="box todo" id="b-vscode">
+  <h3>B7. VS Code écrase les classes compilées par Maven <span class="tag t-warn">outillage</span></h3>
+  <dl>
+    <dt>Constat</dt><dd><b>Prouvé aujourd'hui</b> : <code>target/classes/…/PersonneMapperImpl.class</code> a été réécrit à 18:02:50, après la compilation Maven de 18:01. Il contenait <code>java/lang/Error</code> (compilation Eclipse avec erreurs) et plus aucune annotation <code>@Component</code>. Résultat : l'appli lancée par <code>spring-boot:run</code> ne démarrait pas (« PersonneMapper introuvable »). C'est sans doute aussi l'origine des fichiers rouges et des erreurs MapStruct de ce matin. J'ai contourné le problème en lançant un jar copié ailleurs.</dd>
+    <dt>Pistes</dt><dd>Je ne sais pas avec certitude quel réglage corrige ça. À essayer : <code>"java.autobuild.enabled": false</code> (le réglage existe dans l'extension Java 1.58), pour laisser Maven seul compiler. Sinon, configurer le traitement d'annotations (MapStruct et Lombok) dans VS Code.</dd>
+  </dl>
+</div>
+
+<div class="box todo basse" id="b-controleurs">
+  <h3>B8. Répétition dans les contrôleurs <span class="tag t-info">demain, peut-être</span></h3>
+  <dl>
+    <dt>Constat</dt><dd>Les contrôleurs Personne, Recette, Étape, Ingrédient, Ustensile, Avis, Consultation et RecetteTag répètent les mêmes méthodes de route.</dd>
+    <dt>Piste</dt><dd>Mettre les annotations de route (<code>@GetMapping</code>…) dans une classe mère générique (Spring les hérite), et ne garder dans chaque contrôleur que ses cas particuliers : la liste résumée de Recette, Tag, les clés composées.</dd>
+  </dl>
+</div>
+
+<div class="box todo basse" id="b-audit">
+  <h3>B9. Restes de l'audit et petits avertissements <span class="tag t-info">basse</span></h3>
+  <dl>
+    <dt>Audit</dt><dd><b>F01</b> : un ancien formulaire peut écraser un ajout récent (version d'agrégat) · <b>F09</b> : les 401 n'envoient pas <code>WWW-Authenticate: Bearer</code> · <b>F02</b> : limites anti-abus (débit, quotas), à faire seulement si l'API est exposée.</dd>
+    <dt>Logs</dt><dd>
+      <ul>
+        <li><code>HV000271</code> : <code>@Valid</code> posé sur une <code>List</code> est déprécié. Ça concerne les 3 listes de <code>RecetteEcritureDto</code> et <code>RecetteModificationDto</code> ; à régler avec B1.</li>
+        <li>springdoc écrit 18 fois « Cannot construct instance of java.util.HashSet » pendant la génération de la doc ; cause non recherchée, la doc s'affiche pourtant correctement.</li>
+      </ul>
+    </dd>
+  </dl>
+</div>
+
+<p class="muted" style="margin-top:32px">Fichiers temporaires de vérification (non versionnés), dans le scratchpad de la session : <code>app.jar</code>, <code>app.log</code>, <code>scenario.sh</code>, <code>scenario.log</code>, <code>tests-guide.log</code>, <code>guide.log</code>, <code>port.py</code>. Schéma des entités : <a href="entites-2026-11-03.html">entites-2026-11-03.html</a>.</p>
+</div>
+</body>
+</html>

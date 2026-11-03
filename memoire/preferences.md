@@ -11,7 +11,7 @@ Façon de travailler et goûts durables. Les règles de code par domaine sont da
 
 ## Travail
 - Prévenir avant d'étendre le périmètre ; audit traité point par point avec accord avant correction.
-- Pas de `mvn test` sans accord (compiler est OK). Pas de commit/push sans demande.
+- Ne pas lancer les tests automatiquement ni à chaque changement ; les lancer quand une vérification est utile (voir OUT-26). Pas de commit/push sans demande.
 - Fin de journée vers 17 h ; rangement du cerveau automatique à 18 h (`RANGER.md`).
 - Signaler les fichiers temporaires créés (chemin, raison), ne pas les supprimer seul.
 
