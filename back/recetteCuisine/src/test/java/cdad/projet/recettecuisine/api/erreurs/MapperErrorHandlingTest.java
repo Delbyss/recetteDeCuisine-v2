@@ -5,6 +5,7 @@ import cdad.projet.recettecuisine.api.mappers.commons.EntityReferences;
 import cdad.projet.recettecuisine.api.mappers.commons.JpaEntityReferences;
 import cdad.projet.recettecuisine.service.commons.exceptions.NotFoundException;
 import cdad.projet.recettecuisine.api.dtos.recette.RecetteEcritureDto;
+import cdad.projet.recettecuisine.api.mappers.DtoMapperConfig;
 import cdad.projet.recettecuisine.api.mappers.recette.RecetteMapper;
 
 import jakarta.validation.Valid;
@@ -63,7 +64,7 @@ class MapperErrorHandlingTest {
     }
 
     @Configuration(proxyBeanMethods = false)
-    @ComponentScan(basePackageClasses = RecetteMapper.class,
+    @ComponentScan(basePackageClasses = DtoMapperConfig.class,
             excludeFilters = @ComponentScan.Filter(type = FilterType.ASSIGNABLE_TYPE, classes = JpaEntityReferences.class))
     static class MapperConfig {}
 

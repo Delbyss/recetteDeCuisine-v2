@@ -6,6 +6,7 @@ import cdad.projet.recettecuisine.persistance.entities.Img;
 import cdad.projet.recettecuisine.persistance.repositories.ImgRepository;
 import cdad.projet.recettecuisine.persistance.entities.Personne;
 import cdad.projet.recettecuisine.persistance.repositories.PersonneRepository;
+import cdad.projet.recettecuisine.auth.refresh.RefreshToken;
 import cdad.projet.recettecuisine.auth.refresh.RefreshTokenRepository;
 import cdad.projet.recettecuisine.auth.refresh.RefreshTokenService;
 import cdad.projet.recettecuisine.auth.refresh.RefreshTokenServiceImpl;
@@ -139,7 +140,7 @@ class RefreshTokenPersistenceTest {
 
     @Configuration(proxyBeanMethods = false)
     @EnableTransactionManagement
-    @EnableJpaRepositories(basePackageClasses = PersonneRepository.class)
+    @EnableJpaRepositories(basePackageClasses = {PersonneRepository.class, RefreshTokenRepository.class})
     @Import(RefreshTokenServiceImpl.class)
     static class Config {
         @Bean DataSource dataSource() {
@@ -148,7 +149,7 @@ class RefreshTokenPersistenceTest {
         @Bean LocalContainerEntityManagerFactoryBean entityManagerFactory(DataSource dataSource) {
             var factory = new LocalContainerEntityManagerFactoryBean();
             factory.setDataSource(dataSource);
-            factory.setPackagesToScan(Personne.class.getPackageName());
+            factory.setPackagesToScan(Personne.class.getPackageName(), RefreshToken.class.getPackageName());
             factory.setJpaVendorAdapter(new HibernateJpaVendorAdapter());
             factory.setJpaPropertyMap(Map.of("hibernate.hbm2ddl.auto", "create-drop"));
             return factory;
