@@ -1,0 +1,48 @@
+spring:
+  application:
+    name: recetteCuisine
+
+  config:
+    # Fichier properties local : lancement depuis le backend ou depuis la racine du dépôt.
+    import:
+      - optional:file:./.env[.properties]
+      - optional:file:./back/recetteCuisine/.env[.properties]
+
+  devtools:
+    restart:
+      # Écrit par process-classes après la copie des annotations, jamais pendant javac.
+      trigger-file: .reloadtrigger
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/recette_cuisine
+    #Serveur : postgres
+    username: recette
+    password: recette
+    # Base de données : recette_cuisine
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop # todo : create-drop est temporaire, developpement
+
+  liquibase:
+    enabled: false
+
+  servlet:
+    multipart:
+      max-file-size: ${app.images.max-size}
+      max-request-size: 6MB
+
+app:
+  images:
+    directory: ${IMAGE_DIRECTORY:.data/images}
+    max-size: 5MB
+    max-dimension: 4096
+    max-pixels: 12000000
+  auth:
+    # Base64 de 32 octets aléatoires minimum ; aucune clé de secours dans le code.
+    jwt-secret: ${JWT_SECRET:}
+    access-ttl: 15m
+    refresh-ttl: 7d
+    # Activer sous HTTPS en déploiement ; Secure est aussi activé sur une requête HTTPS directe.
+    secure-cookie: ${AUTH_COOKIE_SECURE:false}

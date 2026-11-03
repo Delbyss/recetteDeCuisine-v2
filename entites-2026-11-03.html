@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entités recettes — 2026-11-03</title>
+<style>
+:root {
+  --bg: #f6f6f3; --card: #ffffff; --ink: #1f2328; --muted: #6b7280; --line: #d6d6d0;
+  --head: #2f3a4a; --head-ink: #fff; --link: #7a8594; --link-hi: #c2410c;
+  --calc: #15803d; --calc-bg: #e7f6ec; --auto: #1d6fa5; --fk: #b45309; --pk: #7c3aed;
+  --badge: #eef0f3; --badge-ink: #374151; --dim: .18;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #16181c; --card: #22252b; --ink: #e6e6e6; --muted: #9aa1ab; --line: #3a3e46;
+    --head: #3b4757; --head-ink: #fff; --link: #8a94a3; --link-hi: #fb923c;
+    --calc: #4ade80; --calc-bg: #173322; --auto: #60a5fa; --fk: #f59e0b; --pk: #c4b5fd;
+    --badge: #2f333a; --badge-ink: #d1d5db;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 13px/1.35 system-ui, sans-serif; }
+header { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line); padding: 8px 16px; }
+h1 { font-size: 16px; margin: 0 0 6px; }
+h1 small { color: var(--muted); font-weight: 400; }
+.bar { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+.grp { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.grp > b { color: var(--muted); font-weight: 600; margin-right: 2px; }
+button { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 5px; padding: 2px 8px; cursor: pointer; }
+button.on { background: var(--head); color: var(--head-ink); border-color: var(--head); }
+label { cursor: pointer; user-select: none; }
+#wrap { overflow: auto; height: calc(100vh - 92px); }
+#canvas { position: relative; width: 1260px; height: 1180px; transform-origin: 0 0; }
+svg#links { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.ent { position: absolute; width: 270px; background: var(--card); border: 1px solid var(--line); border-radius: 7px; box-shadow: 0 1px 3px rgba(0,0,0,.08); transition: opacity .15s; }
+.ent.dim { opacity: var(--dim); }
+.ent.focus { outline: 2px solid var(--link-hi); }
+.ent .h { display: flex; align-items: center; gap: 6px; background: var(--head); color: var(--head-ink); border-radius: 6px 6px 0 0; padding: 5px 8px; cursor: move; user-select: none; }
+.ent .h .n { font-weight: 700; flex: 1; }
+.ent .h .t { opacity: .7; font-size: 11px; font-family: ui-monospace, monospace; }
+.ent .h button { background: transparent; color: var(--head-ink); border: 0; padding: 0 3px; }
+.ent .body { padding: 3px 0; }
+.ent.closed .body { display: none; }
+.ent.closed .h { border-radius: 6px; }
+.f { padding: 2px 8px; border-top: 1px solid transparent; }
+.f + .f { border-top-color: var(--bg); }
+.f .l { display: flex; gap: 6px; align-items: baseline; }
+.f .nm { font-weight: 600; }
+.f .ty { color: var(--muted); font-family: ui-monospace, monospace; font-size: 11.5px; margin-left: auto; text-align: right; }
+.f .col { color: var(--muted); font-family: ui-monospace, monospace; font-size: 11px; }
+.f .ic { width: 14px; text-align: center; font-size: 11px; flex: none; }
+.f.calc { background: var(--calc-bg); }
+.f.calc .nm, .f.calc .ic { color: var(--calc); }
+.f.auto .nm, .f.auto .ic { color: var(--auto); }
+.f.fk .ic { color: var(--fk); }
+.f.pk .ic { color: var(--pk); }
+.f.coll .nm { font-weight: 400; font-style: italic; }
+.f .cs, .f .en, .f .note { display: flex; flex-wrap: wrap; gap: 3px; margin: 2px 0 1px 20px; }
+.b { background: var(--badge); color: var(--badge-ink); border-radius: 4px; padding: 0 5px; font-size: 11px; font-family: ui-monospace, monospace; }
+.b.req { font-weight: 700; }
+.en .b { background: transparent; border: 1px dashed var(--line); }
+.note { color: var(--muted); font-size: 11.5px; }
+.sep { font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: 4px 8px 1px; }
+.hide-cs .cs, .hide-en .en, .hide-col .col, .hide-note .note, .hide-inh .inh, .hide-coll .coll, .hide-coll .sep.c { display: none; }
+/* liens */
+.lk { fill: none; stroke: var(--link); stroke-width: 1.5; }
+.lk.uni { stroke-dasharray: 5 4; }
+.lk.compo { stroke-width: 2.4; }
+.hit { fill: none; stroke: transparent; stroke-width: 12; cursor: help; }
+.lg.dim { opacity: var(--dim); }
+.lg:hover .lk, .lg.hi .lk { stroke: var(--link-hi); }
+.card { font: 700 12px ui-monospace, monospace; fill: var(--ink); paint-order: stroke; stroke: var(--bg); stroke-width: 4px; }
+.role { font: italic 11px system-ui, sans-serif; fill: var(--muted); paint-order: stroke; stroke: var(--bg); stroke-width: 4px; }
+.hide-role .role { display: none; }
+.dia { fill: var(--link); }
+#legend { position: fixed; right: 16px; bottom: 16px; z-index: 9; width: 290px; background: var(--card); border: 1px solid var(--line); border-radius: 7px; padding: 8px 10px; font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+#legend[hidden] { display: none; }
+#legend h3 { margin: 0 0 4px; font-size: 12.5px; }
+#legend div { margin: 2px 0; }
+#tip { position: fixed; z-index: 20; max-width: 340px; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 12px; pointer-events: none; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Entités recettes <small>· état du code au 2026-11-03 (persistance) · glisser les cadres, clic sur un nom = focus, Échap = annuler</small></h1>
+  <div class="bar">
+    <div class="grp"><b>Vue</b>
+      <button data-preset="noms">Noms seuls</button>
+      <button data-preset="champs">Champs</button>
+      <button data-preset="regles">Champs + contraintes</button>
+      <button data-preset="tout">Tout</button>
+    </div>
+    <div class="grp"><b>Zone</b>
+      <button data-zone="tout" class="on">Toutes</button>
+      <button data-zone="recette">Recette et contenu</button>
+      <button data-zone="comptes">Comptes et images</button>
+      <button data-zone="assoc">Associations</button>
+    </div>
+    <div class="grp"><b>Afficher</b>
+      <label><input type="checkbox" data-opt="champs"> champs</label>
+      <label><input type="checkbox" data-opt="cs"> contraintes</label>
+      <label><input type="checkbox" data-opt="inh"> hérités (id, version)</label>
+      <label><input type="checkbox" data-opt="coll"> collections inverses</label>
+      <label><input type="checkbox" data-opt="en"> valeurs d'enum</label>
+      <label><input type="checkbox" data-opt="col"> colonnes SQL</label>
+      <label><input type="checkbox" data-opt="note"> notes</label>
+      <label><input type="checkbox" data-opt="role"> noms des liens</label>
+    </div>
+    <div class="grp">
+      <button id="zoomOut">−</button><button id="zoomIn">+</button>
+      <button id="reset">Réinitialiser la disposition</button>
+      <button id="legendBtn" class="on">Légende</button>
+    </div>
+  </div>
+</header>
+
+<div id="wrap"><div id="canvas"><svg id="links"></svg></div></div>
+
+<div id="legend">
+  <h3>Légende</h3>
+  <div><span style="color:var(--pk)">◆</span> clé primaire · <span style="color:var(--fk)">→</span> clé étrangère (ManyToOne)</div>
+  <div><span style="color:var(--calc)">■</span> <b style="color:var(--calc)">calculé</b> : @Formula / @Transient, jamais saisi</div>
+  <div><span style="color:var(--auto)">■</span> <b style="color:var(--auto)">automatique</b> : id généré, @Version, @PrePersist</div>
+  <div><i>italique</i> : collection inverse (OneToMany mappedBy), pas de colonne</div>
+  <div><span class="b req">NotNull</span> en gras = obligatoire ; sans badge = facultatif</div>
+  <div>── lien navigable des deux côtés · ╌╌ un seul côté</div>
+  <div>trait épais + ◆ côté Recette : composition (cascade ALL + orphanRemoval)</div>
+  <div>Cardinalité lue à l'extrémité : <b>Ingredient → 1..1 Recette</b>, <b>Recette → 0..* Ingredient</b></div>
+  <div style="color:var(--muted)">Survoler un lien : clé, cascade, remarques.</div>
+</div>
+<div id="tip" hidden></div>
+
+<script>
+// ---- Données recopiées des entités (2026-11-03). Types : pk, fk, pkfk, plain (défaut), calc, auto, coll, inh.
+const INH = [
+  { n: 'id', t: 'Long', k: 'auto pk inh', col: 'id', note: 'Généré (AbstractPersistable de Spring Data)' },
+  { n: 'version', t: 'Long', k: 'auto inh', col: 'version', cs: ['NotNull'], note: '@Version : verrou optimiste' },
+];
+const INH_COMPO = [
+  { n: 'version', t: 'Long', k: 'auto inh', col: 'version', cs: ['NotNull'], note: '@Version ; isNew() = version null' },
+];
+const ENTITIES = {
+  Personne: { table: 'personnes', zone: ['comptes', 'assoc'], x: 30, y: 250, fields: [
+    ...INH,
+    { n: 'pseudo', t: 'String', col: 'pseudo', cs: ['NotBlank', '≤ 50 car.'] },
+    { n: 'adresseMail', t: 'String', col: 'adresse_mail', cs: ['NotBlank', 'Email', '≤ 254 car.', 'unique'] },
+    { n: 'motDePasse', t: 'String', col: 'mot_de_passe', cs: ['NotBlank', '≤ 255 car.'], note: 'Hachage, jamais en clair' },
+    { n: 'img', t: '→ Img', k: 'fk', col: 'img_id', cs: ['nullable'], note: 'Null = aucune image' },
+    { n: 'archive', t: 'boolean', col: 'archive', cs: ['NotNull'] },
+    { n: 'recettes', t: 'List<Recette>', k: 'coll', note: 'mappedBy auteur' },
+    { n: 'images', t: 'List<Img>', k: 'coll', note: 'mappedBy proprietaire' },
+    { n: 'avis', t: 'List<Avis>', k: 'coll', note: 'mappedBy personne' },
+    { n: 'consultations', t: 'List<Consultation>', k: 'coll', note: 'mappedBy personne' },
+  ]},
+  Img: { table: 'images', zone: ['comptes'], x: 30, y: 690, fields: [
+    ...INH,
+    { n: 'proprietaire', t: '→ Personne', k: 'fk', col: 'proprietaire_id', cs: ['nullable'], note: 'Null = image STANDARD système' },
+    { n: 'role', t: 'RoleImage', col: 'role', cs: ['NotNull', '≤ 20 car.'], en: ['PERSONNELLE', 'STANDARD'] },
+    { n: 'publicAccessible', t: 'boolean', k: 'calc', note: '@Formula SQL : STANDARD, ou image d\'un profil, ou d\'une recette PUBLIC. Pas de setter.' },
+    { n: 'cleFichier', t: 'String', col: 'cle_fichier', cs: ['≤ 40 car.', 'unique'] },
+    { n: 'type', t: 'TypeImage', col: 'type', cs: ['≤ 10 car.'], en: ['JPEG', 'PNG'] },
+    { n: 'dateCreation', t: 'Instant', k: 'auto', col: 'date_creation', note: '@PrePersist si null' },
+    { n: 'archive', t: 'boolean', col: 'archive', cs: ['NotNull'] },
+    { n: 'proprietaireCoherent', t: 'boolean', k: 'calc', cs: ['AssertTrue'], note: '@Transient : STANDARD ⇒ sans propriétaire ; PERSONNELLE ⇒ avec propriétaire' },
+  ]},
+  Recette: { table: 'recettes', zone: ['recette', 'comptes', 'assoc'], x: 420, y: 300, fields: [
+    ...INH,
+    { n: 'titre', t: 'String', col: 'titre', cs: ['NotBlank', '3–150 car.'] },
+    { n: 'description', t: 'String', col: 'description', cs: ['≤ 5000 car.'] },
+    { n: 'categorie', t: 'Categorie', col: 'categorie', cs: ['NotNull'], en: ['APERITIF', 'ENTREE', 'PLAT', 'DESSERT', 'SOUPE', 'ACCOMPAGNEMENT', 'PETIT_DEJ_BRUNCH', 'BOISSON'] },
+    { n: 'preparationMinutes', t: 'Integer', col: 'preparation_minutes', cs: ['≥ 0', '≤ 10080'] },
+    { n: 'cuissonMinutes', t: 'Integer', col: 'cuisson_minutes', cs: ['≥ 0', '≤ 10080'] },
+    { n: 'reposMinutes', t: 'Integer', col: 'repos_minutes', cs: ['≥ 0', '≤ 10080'] },
+    { n: 'portions', t: 'Integer', col: 'portions', cs: ['NotNull', '> 0', '≤ 1000'], note: 'Pas de défaut dans l\'entité (1 prévu à l\'assemblage)' },
+    { n: 'conseils', t: 'String', col: 'conseils', cs: ['≤ 3000 car.'] },
+    { n: 'auteur', t: '→ Personne', k: 'fk', col: 'auteur_id', cs: ['NotNull'] },
+    { n: 'img', t: '→ Img', k: 'fk', col: 'img_id', cs: ['nullable'], note: 'Null = aucune image' },
+    { n: 'datePublication', t: 'Instant', col: 'date_publication', note: 'Première publication, fixée par le service ; null = jamais publiée' },
+    { n: 'etat', t: 'EtatRecette', col: 'etat', cs: ['NotNull', '≤ 20 car.'], en: ['PUBLIC', 'PRIVE', 'ARCHIVE'] },
+    { n: 'ingredients', t: 'List<Ingredient>', k: 'coll', note: 'cascade ALL + orphanRemoval, tri id' },
+    { n: 'etapes', t: 'List<Etape>', k: 'coll', note: 'cascade ALL + orphanRemoval, tri ordre' },
+    { n: 'ustensiles', t: 'List<Ustensile>', k: 'coll', note: 'cascade ALL + orphanRemoval, tri id' },
+    { n: 'tags', t: 'List<RecetteTag>', k: 'coll', note: 'cascade REMOVE' },
+    { n: 'avis', t: 'List<Avis>', k: 'coll', note: 'cascade REMOVE' },
+    { n: 'consultations', t: 'List<Consultation>', k: 'coll', note: 'cascade REMOVE' },
+  ]},
+  Etape: { table: 'etapes', zone: ['recette'], x: 870, y: 300, fields: [
+    ...INH,
+    { n: 'ordre', t: 'Integer', col: 'ordre', cs: ['NotNull', '> 0', '≤ 1000', 'unique (recette, ordre)'] },
+    { n: 'texte', t: 'String', col: 'texte', cs: ['NotBlank', '≤ 2000 car.'] },
+    { n: 'recette', t: '→ Recette', k: 'fk', col: 'recette_id', cs: ['NotNull'] },
+  ]},
+  Ingredient: { table: 'ingredients', zone: ['recette'], x: 870, y: 500, fields: [
+    ...INH,
+    { n: 'texte', t: 'String', col: 'texte', cs: ['NotBlank', '≤ 300 car.'] },
+    { n: 'recette', t: '→ Recette', k: 'fk', col: 'recette_id', cs: ['NotNull'] },
+  ]},
+  Ustensile: { table: 'ustensiles', zone: ['recette'], x: 870, y: 680, fields: [
+    ...INH,
+    { n: 'texte', t: 'String', col: 'texte', cs: ['NotBlank', '≤ 150 car.'] },
+    { n: 'recette', t: '→ Recette', k: 'fk', col: 'recette_id', cs: ['NotNull'] },
+  ]},
+  Tag: { table: 'tags', zone: ['recette', 'assoc'], x: 870, y: 950, fields: [
+    ...INH,
+    { n: 'nom', t: 'String', col: 'nom', cs: ['NotBlank', '≤ 50 car.', 'unique'], note: 'Unicité exacte ; casse/normalisation à décider' },
+    { n: 'recettes', t: 'List<RecetteTag>', k: 'coll', note: 'mappedBy tag' },
+  ]},
+  RecetteTag: { table: 'recette_tags', zone: ['recette', 'assoc'], x: 470, y: 950, fields: [
+    { n: 'recette', t: '→ Recette', k: 'pkfk', col: 'recette_id', cs: ['NotNull'], note: 'Clé composée (cle1)' },
+    { n: 'tag', t: '→ Tag', k: 'pkfk', col: 'tag_id', cs: ['NotNull'], note: 'Clé composée (cle2)' },
+    ...INH_COMPO,
+  ]},
+  Avis: { table: 'avis', zone: ['assoc'], x: 420, y: 20, fields: [
+    { n: 'personne', t: '→ Personne', k: 'pkfk', col: 'personne_id', cs: ['NotNull'], note: 'Clé composée (cle1) : un avis par personne et recette' },
+    { n: 'recette', t: '→ Recette', k: 'pkfk', col: 'recette_id', cs: ['NotNull'], note: 'Clé composée (cle2)' },
+    ...INH_COMPO,
+    { n: 'etoiles', t: 'Integer', col: 'etoiles', cs: ['NotNull', '1–5'] },
+    { n: 'commentaire', t: 'String', col: 'commentaire', cs: ['≤ 2000 car.'] },
+    { n: 'dateCommentaire', t: 'Instant', k: 'auto', col: 'date_commentaire', cs: ['NotNull', 'non modifiable'], note: '@PrePersist si null ; pas de setter' },
+  ]},
+  Consultation: { table: 'consultations', zone: ['assoc'], x: 770, y: 20, fields: [
+    { n: 'personne', t: '→ Personne', k: 'pkfk', col: 'personne_id', cs: ['NotNull'], note: 'Clé composée (cle1)' },
+    { n: 'recette', t: '→ Recette', k: 'pkfk', col: 'recette_id', cs: ['NotNull'], note: 'Clé composée (cle2)' },
+    ...INH_COMPO,
+    { n: 'dateDerniereVue', t: 'Instant', col: 'date_derniere_vue', note: 'Null = favori sans vue ; enregistrerVue() à une vraie vue' },
+    { n: 'favori', t: 'boolean', col: 'favori', cs: ['NotNull'] },
+  ]},
+};
+
+// a = côté porteur de la clé étrangère (ManyToOne), b = cible. ca/cb = cardinalité affichée près de a/b.
+const LINKS = [
+  { a: 'Personne', b: 'Img', ca: '0..*', cb: '0..1', role: 'img', uni: true, info: 'personnes.img_id → images (nullable : aucune image). Pas de collection côté Img.' },
+  { a: 'Img', b: 'Personne', ca: '0..*', cb: '0..1', role: 'proprietaire', info: 'images.proprietaire_id → personnes (nullable : STANDARD sans propriétaire). Inverse : Personne.images.' },
+  { a: 'Recette', b: 'Personne', ca: '0..*', cb: '1..1', role: 'auteur', info: 'recettes.auteur_id → personnes (NOT NULL). Inverse : Personne.recettes. Aucune cascade.' },
+  { a: 'Recette', b: 'Img', ca: '0..*', cb: '0..1', role: 'img', uni: true, info: 'recettes.img_id → images (nullable : aucune image). Pas de collection côté Img ; référence conservée après archivage (bloque la suppression de l\'image).' },
+  { a: 'Etape', b: 'Recette', ca: '0..*', cb: '1..1', role: 'recette', compo: true, info: 'etapes.recette_id → recettes. Recette.etapes : cascade ALL + orphanRemoval, tri par ordre ; unique (recette_id, ordre).' },
+  { a: 'Ingredient', b: 'Recette', ca: '0..*', cb: '1..1', role: 'recette', compo: true, info: 'ingredients.recette_id → recettes. Recette.ingredients : cascade ALL + orphanRemoval.' },
+  { a: 'Ustensile', b: 'Recette', ca: '0..*', cb: '1..1', role: 'recette', compo: true, info: 'ustensiles.recette_id → recettes. Recette.ustensiles : cascade ALL + orphanRemoval.' },
+  { a: 'RecetteTag', b: 'Recette', ca: '0..*', cb: '1..1', role: 'recette', info: 'Clé (recette_id, tag_id). Recette.tags : cascade REMOVE. Ensemble : Recette 0..* ↔ 0..* Tag.' },
+  { a: 'RecetteTag', b: 'Tag', ca: '0..*', cb: '1..1', role: 'tag', info: 'Clé (recette_id, tag_id). Tag.recettes : aucune cascade.' },
+  { a: 'Avis', b: 'Personne', ca: '0..*', cb: '1..1', role: 'personne', info: 'Clé (personne_id, recette_id) : au plus un avis par couple. Personne.avis : aucune cascade.' },
+  { a: 'Avis', b: 'Recette', ca: '0..*', cb: '1..1', role: 'recette', info: 'Recette.avis : cascade REMOVE.' },
+  { a: 'Consultation', b: 'Personne', ca: '0..*', cb: '1..1', role: 'personne', info: 'Clé (personne_id, recette_id) : une ligne par couple (dernière vue + favori). Personne.consultations : aucune cascade.' },
+  { a: 'Consultation', b: 'Recette', ca: '0..*', cb: '1..1', role: 'recette', info: 'Recette.consultations : cascade REMOVE.' },
+];
+
+// ---- État
+const canvas = document.getElementById('canvas');
+const svg = document.getElementById('links');
+const tip = document.getElementById('tip');
+const opts = { champs: true, cs: false, inh: false, coll: false, en: false, col: false, note: false, role: false };
+let zone = 'tout', focus = null, scale = 1;
+const STORE = 'entites-recette-positions';
+const store = {
+  get() { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; } },
+  set(v) { try { localStorage.setItem(STORE, JSON.stringify(v)); } catch {} },
+};
+const saved = store.get();
+const el = {};
+
+function make(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+const ICON = { pk: '◆', fk: '→', pkfk: '◆', calc: 'ƒ', auto: '↻', coll: '⋯' };
+function fieldRow(f) {
+  const kinds = (f.k || 'plain').split(' ');
+  const row = make('div', 'f ' + kinds.join(' ') + (kinds.includes('pkfk') ? ' pk fk' : ''));
+  const l = make('div', 'l');
+  const main = kinds.find(k => ICON[k]);
+  l.append(make('span', 'ic', main ? ICON[main] : ''), make('span', 'nm', f.n));
+  if (f.col) l.append(make('span', 'col', f.col));
+  l.append(make('span', 'ty', f.t));
+  row.append(l);
+  if (f.cs?.length) {
+    const cs = make('div', 'cs');
+    f.cs.forEach(c => cs.append(make('span', 'b' + (/^Not/.test(c) ? ' req' : ''), c)));
+    row.append(cs);
+  }
+  if (f.en) {
+    const en = make('div', 'en');
+    f.en.forEach(v => en.append(make('span', 'b', v)));
+    row.append(en);
+  }
+  if (f.note) row.append(make('div', 'note', f.note));
+  return row;
+}
+
+for (const [name, e] of Object.entries(ENTITIES)) {
+  const box = make('div', 'ent');
+  const pos = saved[name] || e;
+  box.style.left = pos.x + 'px'; box.style.top = pos.y + 'px';
+  const h = make('div', 'h');
+  const n = make('span', 'n', name);
+  const tog = make('button', null, '▾'); tog.title = 'Afficher/masquer les champs de cette entité';
+  h.append(n, make('span', 't', e.table), tog);
+  const body = make('div', 'body');
+  let collSep = false;
+  for (const f of e.fields) {
+    if (f.k === 'coll' && !collSep) { body.append(make('div', 'sep c', 'collections inverses')); collSep = true; }
+    body.append(fieldRow(f));
+  }
+  box.append(h, body);
+  canvas.append(box);
+  el[name] = box;
+
+  tog.addEventListener('click', ev => { ev.stopPropagation(); box.classList.toggle('closed'); tog.textContent = box.classList.contains('closed') ? '▸' : '▾'; draw(); });
+  n.addEventListener('click', () => { if (!moved) setFocus(focus === name ? null : name); });
+  drag(box, h, name);
+}
+
+// ---- Glisser
+let moved = false;
+function drag(box, handle, name) {
+  handle.addEventListener('pointerdown', ev => {
+    if (ev.target.tagName === 'BUTTON') return;
+    moved = false;
+    const sx = ev.clientX, sy = ev.clientY, ox = box.offsetLeft, oy = box.offsetTop;
+    handle.setPointerCapture(ev.pointerId);
+    const mv = e => {
+      const dx = (e.clientX - sx) / scale, dy = (e.clientY - sy) / scale;
+      if (Math.abs(dx) + Math.abs(dy) > 3) moved = true;
+      box.style.left = Math.max(0, ox + dx) + 'px'; box.style.top = Math.max(0, oy + dy) + 'px';
+      draw();
+    };
+    const up = () => {
+      handle.removeEventListener('pointermove', mv); handle.removeEventListener('pointerup', up);
+      const all = store.get(); all[name] = { x: box.offsetLeft, y: box.offsetTop }; store.set(all);
+    };
+    handle.addEventListener('pointermove', mv); handle.addEventListener('pointerup', up);
+  });
+}
+
+// ---- Liens
+const NS = 'http://www.w3.org/2000/svg';
+function s(tag, attrs, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text != null) e.textContent = text;
+  return e;
+}
+function rect(name) {
+  const b = el[name];
+  return { x: b.offsetLeft, y: b.offsetTop, w: b.offsetWidth, h: b.offsetHeight };
+}
+function clip(r, cx, cy, dx, dy) {
+  // Point de sortie du rectangle r depuis (cx, cy) dans la direction (dx, dy).
+  const tx = dx ? (r.w / 2) / Math.abs(dx) : Infinity, ty = dy ? (r.h / 2) / Math.abs(dy) : Infinity;
+  const t = Math.min(tx, ty);
+  return { x: cx + dx * t, y: cy + dy * t };
+}
+function visible(name) { return zone === 'tout' || ENTITIES[name].zone.includes(zone); }
+function neighbours(name) {
+  const set = new Set([name]);
+  LINKS.forEach(l => { if (l.a === name) set.add(l.b); if (l.b === name) set.add(l.a); });
+  return set;
+}
+
+function draw() {
+  svg.replaceChildren();
+  const defs = s('defs');
+  const m = s('marker', { id: 'dia', viewBox: '0 0 16 10', refX: '15', refY: '5', markerWidth: '16', markerHeight: '10', orient: 'auto', markerUnits: 'userSpaceOnUse' });
+  m.append(s('path', { d: 'M0 5 L8 0 L16 5 L8 10 Z', class: 'dia' }));
+  defs.append(m); svg.append(defs);
+
+  const pairCount = {}, pairIdx = {};
+  LINKS.forEach(l => { const k = [l.a, l.b].sort().join('|'); pairCount[k] = (pairCount[k] || 0) + 1; });
+  const near = focus ? neighbours(focus) : null;
+
+  for (const l of LINKS) {
+    if (!visible(l.a) || !visible(l.b)) continue;
+    const k = [l.a, l.b].sort().join('|');
+    const i = pairIdx[k] = (pairIdx[k] ?? -1) + 1;
+    const off = (i - (pairCount[k] - 1) / 2) * 44;
+
+    const ra = rect(l.a), rb = rect(l.b);
+    let ax = ra.x + ra.w / 2, ay = ra.y + ra.h / 2, bx = rb.x + rb.w / 2, by = rb.y + rb.h / 2;
+    let dx = bx - ax, dy = by - ay; const len = Math.hypot(dx, dy) || 1; dx /= len; dy /= len;
+    // Décalage perpendiculaire (orientation stable quel que soit le sens du lien).
+    const sign = l.a < l.b ? 1 : -1;
+    ax += -dy * off * sign; ay += dx * off * sign; bx += -dy * off * sign; by += dx * off * sign;
+    const pa = clip(ra, ax, ay, dx, dy), pb = clip(rb, bx, by, -dx, -dy);
+
+    const g = s('g', { class: 'lg' + (near && !(near.has(l.a) && near.has(l.b) && (l.a === focus || l.b === focus)) ? ' dim' : '') });
+    const d = `M${pa.x} ${pa.y} L${pb.x} ${pb.y}`;
+    const line = s('path', { d, class: 'lk' + (l.uni ? ' uni' : '') + (l.compo ? ' compo' : '') });
+    if (l.compo) line.setAttribute('marker-end', 'url(#dia)');
+    g.append(line, s('path', { d, class: 'hit' }));
+
+    const lab = (p, sx, sy, txt) => {
+      // Cardinalité un peu en retrait du bord, décalée sur le côté du trait.
+      const x = p.x + sx * 20 + -sy * 11, y = p.y + sy * 20 + sx * 11 + 4;
+      g.append(s('text', { x, y, class: 'card', 'text-anchor': 'middle' }, txt));
+    };
+    lab(pa, dx, dy, l.ca);
+    lab(pb, -dx, -dy, l.cb);
+    g.append(s('text', { x: (pa.x + pb.x) / 2, y: (pa.y + pb.y) / 2 - 5, class: 'role', 'text-anchor': 'middle' }, l.role));
+
+    g.addEventListener('mousemove', ev => {
+      tip.hidden = false;
+      tip.innerHTML = '';
+      tip.append(make('b', null, `${l.a}.${l.role} → ${l.b}`), make('div', null, `Un(e) ${l.a} a ${l.cb} ${l.b} ; un(e) ${l.b} a ${l.ca} ${l.a}.`), make('div', 'note', l.info));
+      tip.style.left = Math.min(ev.clientX + 14, innerWidth - 360) + 'px'; tip.style.top = (ev.clientY + 14) + 'px';
+    });
+    g.addEventListener('mouseleave', () => { tip.hidden = true; });
+    svg.append(g);
+  }
+}
+
+// ---- Options et vues
+function apply() {
+  for (const k of ['cs', 'inh', 'coll', 'en', 'col', 'note', 'role']) canvas.classList.toggle('hide-' + k, !opts[k]);
+  document.querySelectorAll('[data-opt]').forEach(c => { c.checked = opts[c.dataset.opt]; });
+  const near = focus ? neighbours(focus) : null;
+  for (const [name, box] of Object.entries(el)) {
+    box.hidden = !visible(name);
+    box.classList.toggle('dim', !!near && !near.has(name));
+    box.classList.toggle('focus', name === focus);
+  }
+  requestAnimationFrame(draw);
+}
+function setChamps(on) {
+  opts.champs = on;
+  Object.values(el).forEach(b => { b.classList.toggle('closed', !on); b.querySelector('.h button').textContent = on ? '▾' : '▸'; });
+}
+function setFocus(name) { focus = name; apply(); }
+
+const PRESETS = {
+  noms:   { champs: false, cs: false, inh: false, coll: false, en: false, col: false, note: false, role: true },
+  champs: { champs: true,  cs: false, inh: false, coll: false, en: false, col: false, note: false, role: false },
+  regles: { champs: true,  cs: true,  inh: false, coll: false, en: true,  col: false, note: false, role: false },
+  tout:   { champs: true,  cs: true,  inh: true,  coll: true,  en: true,  col: true,  note: true,  role: true },
+};
+document.querySelectorAll('[data-preset]').forEach(b => b.addEventListener('click', () => {
+  Object.assign(opts, PRESETS[b.dataset.preset]); setChamps(opts.champs); apply();
+}));
+document.querySelectorAll('[data-zone]').forEach(b => b.addEventListener('click', () => {
+  zone = b.dataset.zone;
+  document.querySelectorAll('[data-zone]').forEach(x => x.classList.toggle('on', x === b));
+  if (focus && !visible(focus)) focus = null;
+  apply();
+}));
+document.querySelectorAll('[data-opt]').forEach(c => c.addEventListener('change', () => {
+  if (c.dataset.opt === 'champs') setChamps(c.checked); else opts[c.dataset.opt] = c.checked;
+  apply();
+}));
+document.getElementById('reset').addEventListener('click', () => {
+  store.set({});
+  for (const [name, e] of Object.entries(ENTITIES)) { el[name].style.left = e.x + 'px'; el[name].style.top = e.y + 'px'; }
+  draw();
+});
+const zoom = f => { scale = Math.min(1.6, Math.max(0.4, scale * f)); canvas.style.transform = `scale(${scale})`; };
+document.getElementById('zoomIn').addEventListener('click', () => zoom(1.15));
+document.getElementById('zoomOut').addEventListener('click', () => zoom(1 / 1.15));
+document.getElementById('legendBtn').addEventListener('click', ev => {
+  const lg = document.getElementById('legend'); lg.hidden = !lg.hidden; ev.target.classList.toggle('on', !lg.hidden);
+});
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape') setFocus(null); });
+addEventListener('resize', draw);
+
+apply();
+</script>
+</body>
+</html>

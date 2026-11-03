@@ -1,0 +1,163 @@
+package cdad.projet.recettecuisine.persistance.entities.recette;
+
+import cdad.projet.recettecuisine.persistance.entities.Img;
+import cdad.projet.recettecuisine.persistance.entities.Personne;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+
+import cdad.projet.recettecuisine.persistance.entities.associations.Avis;
+import cdad.projet.recettecuisine.persistance.entities.associations.Consultation;
+import cdad.projet.recettecuisine.persistance.entities.associations.RecetteTag;
+import cdad.projet.recettecuisine.persistance.commons.BaseAbstractPersistable;
+import cdad.projet.recettecuisine.persistance.enums.Categorie;
+import cdad.projet.recettecuisine.persistance.enums.EtatRecette;
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.ForeignKey;
+import jakarta.persistence.Index;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
+import jakarta.persistence.Table;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.Size;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import lombok.ToString;
+
+@Entity
+@Table(name = "recettes", indexes = {
+                @Index(name = "ix_recettes_auteur", columnList = "auteur_id"),
+                @Index(name = "ix_recettes_img", columnList = "img_id")
+})
+@Getter
+@NoArgsConstructor
+@Setter
+@ToString(callSuper = true, onlyExplicitlyIncluded = true)
+public class Recette extends BaseAbstractPersistable<Long> {
+        private static final int TITRE_MIN_LENGTH = 3;
+        private static final int TITRE_MAX_LENGTH = 150;
+
+        @NotBlank(message = "Le titre est obligatoire.")
+        @Size(min = TITRE_MIN_LENGTH, max = TITRE_MAX_LENGTH, message = "Le titre doit contenir entre "
+                        + TITRE_MIN_LENGTH + " et " + TITRE_MAX_LENGTH + " caractères.")
+        @Column(name = "titre", length = TITRE_MAX_LENGTH, nullable = false)
+        @ToString.Include
+
+        private String titre;
+
+        private static final int DESCRIPTION_MAX_LENGTH = 5000;
+
+        @Size(max = DESCRIPTION_MAX_LENGTH, message = "La description ne doit pas dépasser " + DESCRIPTION_MAX_LENGTH
+                        + " caractères.")
+        @Column(name = "description", length = DESCRIPTION_MAX_LENGTH, nullable = true)
+        @ToString.Include
+        private String description;
+
+        @NotNull(message = "La catégorie est obligatoire.")
+        @Enumerated(EnumType.STRING)
+        @Column(name = "categorie", nullable = false)
+        @ToString.Include
+        private Categorie categorie;
+
+        private static final int PREPARATION_MINUTES_MAX = 10080;
+
+        @PositiveOrZero(message = "La durée de préparation doit être positive ou nulle.")
+        @Max(value = PREPARATION_MINUTES_MAX, message = "La durée de préparation ne doit pas dépasser "
+                        + PREPARATION_MINUTES_MAX + " minutes.")
+        @Column(name = "preparation_minutes", nullable = true)
+        @ToString.Include
+        private Integer preparationMinutes;
+
+        private static final int CUISSON_MINUTES_MAX = 10080;
+
+        @PositiveOrZero(message = "La durée de cuisson doit être positive ou nulle.")
+        @Max(value = CUISSON_MINUTES_MAX, message = "La durée de cuisson ne doit pas dépasser " + CUISSON_MINUTES_MAX
+                        + " minutes.")
+        @Column(name = "cuisson_minutes", nullable = true)
+        @ToString.Include
+        private Integer cuissonMinutes;
+
+        private static final int REPOS_MINUTES_MAX = 10080;
+
+        @PositiveOrZero(message = "La durée de repos doit être positive ou nulle.")
+        @Max(value = REPOS_MINUTES_MAX, message = "La durée de repos ne doit pas dépasser " + REPOS_MINUTES_MAX
+                        + " minutes.")
+        @Column(name = "repos_minutes", nullable = true)
+        @ToString.Include
+        private Integer reposMinutes;
+
+        private static final int PORTIONS_MAX = 1000;
+
+        /** Pas de valeur par défaut ici : 1 sera attribué dans l'assemblage futur. */
+        @NotNull(message = "Le nombre de portions est obligatoire.")
+        @Positive(message = "Le nombre de portions doit être supérieur à zéro.")
+        @Max(value = PORTIONS_MAX, message = "Le nombre de portions ne doit pas dépasser " + PORTIONS_MAX + ".")
+        @Column(name = "portions", nullable = false)
+        @ToString.Include
+        private Integer portions;
+
+        private static final int CONSEILS_MAX_LENGTH = 3000;
+
+        @Size(max = CONSEILS_MAX_LENGTH, message = "Les conseils ne doivent pas dépasser " + CONSEILS_MAX_LENGTH
+                        + " caractères.")
+        @Column(name = "conseils", length = CONSEILS_MAX_LENGTH, nullable = true)
+        @ToString.Include
+        private String conseils;
+
+        @NotNull(message = "L'auteur est obligatoire.")
+        @ManyToOne(fetch = FetchType.LAZY, optional = false)
+        @JoinColumn(name = "auteur_id", nullable = false, foreignKey = @ForeignKey(name = "fk_recettes_auteur"))
+        private Personne auteur;
+
+        /** Null = aucune image. */
+        @ManyToOne(fetch = FetchType.LAZY, optional = true)
+        @JoinColumn(name = "img_id", nullable = true, foreignKey = @ForeignKey(name = "fk_recettes_img"))
+        private Img img;
+
+        /**
+         * Première publication, fixée par le service ; null signifie jamais publiée.
+         */
+        @Column(name = "date_publication", nullable = true)
+        @ToString.Include
+        private Instant datePublication;
+
+        @NotNull(message = "L'état de la recette est obligatoire.")
+        @Enumerated(EnumType.STRING)
+        @Column(name = "etat", nullable = false, length = 20)
+        @ToString.Include
+        private EtatRecette etat;
+
+        @OneToMany(mappedBy = "recette", cascade = CascadeType.ALL, orphanRemoval = true)
+        @OrderBy("id ASC")
+        private List<Ingredient> ingredients = new ArrayList<>();
+
+        @OneToMany(mappedBy = "recette", cascade = CascadeType.ALL, orphanRemoval = true)
+        @OrderBy("ordre ASC")
+        private List<Etape> etapes = new ArrayList<>();
+
+        @OneToMany(mappedBy = "recette", cascade = CascadeType.ALL, orphanRemoval = true)
+        @OrderBy("id ASC")
+        private List<Ustensile> ustensiles = new ArrayList<>();
+
+        @OneToMany(mappedBy = "recette", cascade = CascadeType.REMOVE)
+        private List<RecetteTag> tags = new ArrayList<>();
+
+        @OneToMany(mappedBy = "recette", cascade = CascadeType.REMOVE)
+        private List<Avis> avis = new ArrayList<>();
+
+        @OneToMany(mappedBy = "recette", cascade = CascadeType.REMOVE)
+        private List<Consultation> consultations = new ArrayList<>();
+}

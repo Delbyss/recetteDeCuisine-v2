@@ -1,0 +1,75 @@
+package cdad.projet.recettecuisine.api.dtos.recette;
+
+import cdad.projet.recettecuisine.api.dtos.commons.DtoBase;
+import cdad.projet.recettecuisine.persistance.entities.recette.Recette;
+import cdad.projet.recettecuisine.persistance.enums.Categorie;
+import cdad.projet.recettecuisine.persistance.enums.EtatRecette;
+import cdad.projet.recettecuisine.utils.copiecontraintes.CopieContraintes;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.NotNull;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import java.time.Instant;
+import java.util.List;
+import lombok.Getter;
+import lombok.Setter;
+
+/** Réponse de l’API, avec les attributs gérés par le serveur. */
+@Getter
+@Setter
+@CopieContraintes(Recette.class)
+public class RecetteLectureDto extends DtoBase {
+    private String titre;
+
+    private String description;
+
+    private Categorie categorie;
+
+    private EtatRecette etat;
+
+    private Integer preparationMinutes;
+
+    private Integer cuissonMinutes;
+
+    private Integer reposMinutes;
+
+    private Integer portions;
+
+    private String conseils;
+
+    @Positive(message = "L'identifiant de l'auteur doit être positif.")
+    @CopieContraintes.Include(sourceField = "auteur", only = {NotNull.class})
+    private Long auteurId;
+
+    @Positive(message = "L'identifiant de l'image doit être positif.")
+    @CopieContraintes.Include(sourceField = "img", only = {NotNull.class})
+    private Long imgId;
+
+    @CopieContraintes.Exclude
+    private List<IngredientRecetteDto> ingredients;
+
+    @CopieContraintes.Exclude
+    private List<EtapeRecetteDto> etapes;
+
+    @CopieContraintes.Exclude
+    private List<UstensileRecetteDto> ustensiles;
+
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @CopieContraintes.Exclude
+    private Instant datePublication;
+
+}
+
+/*
+================ RAPPORT DE COPIE ================
+Source : cdad.projet.recettecuisine.persistance.entities.recette.Recette
+Compilation : 02/11/2026 17:12:45
+
+--- ATTRIBUTS SOURCE NON PRIS EN COMPTE PAR LA COPIE ---
+    List<RecetteTag> tags
+    List<Avis> avis
+    List<Consultation> consultations
+
+--- NOUVEAUX ATTRIBUTS DTO SANS CORRESPONDANCE SOURCE ---
+    (aucun)
+============== FIN DU RAPPORT ===================
+*/

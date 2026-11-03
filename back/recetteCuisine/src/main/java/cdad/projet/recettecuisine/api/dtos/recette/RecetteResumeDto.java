@@ -1,0 +1,52 @@
+package cdad.projet.recettecuisine.api.dtos.recette;
+
+import cdad.projet.recettecuisine.api.dtos.commons.DtoBase;
+import cdad.projet.recettecuisine.persistance.entities.recette.Recette;
+import cdad.projet.recettecuisine.persistance.enums.Categorie;
+import cdad.projet.recettecuisine.persistance.enums.EtatRecette;
+import cdad.projet.recettecuisine.utils.copiecontraintes.CopieContraintes;
+import jakarta.validation.constraints.NotNull;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import java.time.Instant;
+import lombok.Getter;
+import lombok.Setter;
+
+/** Liste légère : aucune collection d'éléments n'est chargée pour ce contrat. */
+@Getter
+@Setter
+@CopieContraintes(Recette.class)
+public class RecetteResumeDto extends DtoBase {
+    private String titre;
+    private String description;
+    private Categorie categorie;
+    private EtatRecette etat;
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private Instant datePublication;
+    private Integer portions;
+    @CopieContraintes.Include(sourceField = "auteur", only = {NotNull.class})
+    private Long auteurId;
+    @CopieContraintes.Include(sourceField = "img", only = {NotNull.class})
+    private Long imgId;
+}
+
+/*
+================ RAPPORT DE COPIE ================
+Source : cdad.projet.recettecuisine.persistance.entities.recette.Recette
+Compilation : 02/11/2026 17:12:45
+
+--- ATTRIBUTS SOURCE NON PRIS EN COMPTE PAR LA COPIE ---
+    Integer preparationMinutes
+    Integer cuissonMinutes
+    Integer reposMinutes
+    String conseils
+    List<Ingredient> ingredients
+    List<Etape> etapes
+    List<Ustensile> ustensiles
+    List<RecetteTag> tags
+    List<Avis> avis
+    List<Consultation> consultations
+
+--- NOUVEAUX ATTRIBUTS DTO SANS CORRESPONDANCE SOURCE ---
+    (aucun)
+============== FIN DU RAPPORT ===================
+*/

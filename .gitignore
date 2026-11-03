@@ -1,0 +1,40 @@
+# Java / Maven / Gradle
+**/target/
+**/build/
+**/.gradle/
+*.class
+
+# Frontend dependencies and generated output
+**/node_modules/
+**/dist/
+**/.next/
+**/.nuxt/
+**/.output/
+**/coverage/
+*.tsbuildinfo
+
+# IDE settings
+**/.idea/
+**/.vscode/
+*.iml
+*.iws
+*.ipr
+
+# Local secrets (keep example files versioned)
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+
+# Logs, temporary files and OS metadata
+*.log
+*.tmp
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Fichiers image locaux, jamais servis comme ressources statiques ni versionnés
+**/.data/images/

@@ -1,0 +1,160 @@
+# Sécurité et authentification (SEC)
+
+Authentification courante : JWT court et refresh en cookie ; autorisations liées au compte actif.
+Les stratégies précédentes restent identifiées comme remplacées, sans transformer leurs explications en recommandations actuelles.
+
+### SEC-01 — Ancien HTTP Basic et sécurité dev permissive
+- Statut : remplacé par SEC-03
+- Source : 2026-10-13–16 (session [01-2026-10-12.md, l. 579](/home/h-delaplace/.local/state/cerveau-recette/sessions/01-2026-10-12.md#L579)) ; commit `4c1453d` ; doc [docs/authentification.md#choix-retenu](../../docs/authentification.md#choix-retenu)
+- Choix : Le socle permettait une sécurité désactivée en dev et conservait le compte Spring temporaire pendant l’ajout de l’inscription.
+- Pourquoi : L’utilisateur trouvait Security pénible au début ; permettre de construire le socle avant la connexion métier.
+
+### SEC-02 — Ancienne session cookie et jeton CSRF
+- Statut : remplacé par SEC-03
+- Source : 2026-10-21 (session [05-2026-10-20.md, l. 1437](/home/h-delaplace/.local/state/cerveau-recette/sessions/05-2026-10-20.md#L1437)) ; doc [docs/authentification.md#choix-retenu](../../docs/authentification.md#choix-retenu)
+- Choix : Une session HttpOnly et un jeton CSRF Spring ont été implémentés, avec route auth/csrf et transmission automatique depuis Swagger.
+- Pourquoi : L’assistant a choisi cette forme pour simplifier le navigateur ; la source rapporte son implémentation, sans conserver une acceptation utilisateur détaillée.
+
+### SEC-03 — JWT et refresh alignés sur l’exemple retrouvé
+- Statut : actif
+- Source : 2026-10-21 (session [05-2026-10-20.md, l. 1677](/home/h-delaplace/.local/state/cerveau-recette/sessions/05-2026-10-20.md#L1677)) ; commit `c85104f` ; doc [docs/authentification.md#choix-retenu](../../docs/authentification.md#choix-retenu)
+- Choix : Utiliser Spring Security avec JWT 15 minutes et refresh 7 jours avec rotation, d’après last-projet/backend-java-spring-boot au snapshot 8718967. Retirer session et auth/csrf ; garder les permissions en dev également.
+- Pourquoi : L’utilisateur demande explicitement le fonctionnement de cet exemple et le confirme après sa découverte.
+- Écarté : JWT simple sans refresh des seuls exemples Library/Jurassic/WS — référence initiale incomplète, non retenue ; session cookie/CSRF remplacée.
+
+### SEC-04 — Connexion par mail normalisé et BCrypt
+- Statut : actif
+- Source : 2026-10-21 (session [05-2026-10-20.md, l. 1387](/home/h-delaplace/.local/state/cerveau-recette/sessions/05-2026-10-20.md#L1387)) ; commit `c85104f` ; doc [docs/authentification.md#choix-retenu](../../docs/authentification.md#choix-retenu)
+- Choix : Authentifier les comptes Personne par mail normalisé et unique, avec BCrypt commun à l’inscription et au login et fournisseurs Spring Security. Le pseudo reste un nom d’affichage. Contradiction documentaire : le modèle métier laisse encore l’unicité et la casse du mail à préciser ; le contrat d’authentification plus récent les fixe.
+- Pourquoi : L’utilisateur demande stockage haché, connexion avec les comptes et reprise des exemples ; raison non documentée pour la normalisation précise.
+
+### SEC-05 — Inscription distincte, sans mot de passe dans les sorties
+- Statut : actif
+- Source : commit `4c1453d` ; doc [docs/api.md#inscription](../../docs/api.md#inscription) ; doc [docs/dto-mappers.md](../../docs/dto-mappers.md)
+- Choix : Séparer PersonneInscriptionDto des profils et modifications ; mot de passe en écriture seule, hachage jamais exposé. Inscription publique sans connexion automatique ; PUT/PATCH ne changent pas le mot de passe.
+- Pourquoi : Le mot de passe brut sert seulement à produire le hachage ; ne pas le traiter comme une propriété ordinaire de profil.
+- Code : `PersonneInscriptionDto` (`dtos.personne`), `InscriptionServiceImpl` (`service.impl`).
+
+### SEC-06 — JWT à identité stable, compte actif revérifié
+- Statut : actif
+- Source : commit `c85104f` ; doc [docs/authentification.md#deux-jetons-pas-deux-cookies-dauthentification](../../docs/authentification.md#deux-jetons-pas-deux-cookies-dauthentification)
+- Choix : JWT HS256 à sujet ID stable, sans mail ni mot de passe, expiration absolue 15 minutes. Recharger le compte actif à chaque Bearer ; CurrentPersonne représente cet ID.
+- Pourquoi : Conserver une identité stable même si le mail change ; refuser immédiatement le compte supprimé/archivé à la requête suivante.
+- Code : `AuthJwtFilter` (`security.jwt`), `CurrentPersonne` (`security`).
+
+### SEC-07 — Refresh opaque, hash en base et cookie HttpOnly
+- Statut : actif
+- Source : 2026-10-21 (session [05-2026-10-20.md, l. 1721](/home/h-delaplace/.local/state/cerveau-recette/sessions/05-2026-10-20.md#L1721)) ; commit `c85104f` ; doc [docs/authentification.md#deux-jetons-pas-deux-cookies-dauthentification](../../docs/authentification.md#deux-jetons-pas-deux-cookies-dauthentification)
+- Choix : Refresh aléatoire, opaque, conservé sous forme de hash SHA-256 en base ; cookie HttpOnly SameSite Strict limité au préfixe auth. Ne pas le copier dans le JSON ni l’utiliser comme Bearer.
+- Pourquoi : Suivre l’exemple demandé, sans rendre le refresh lisible à JavaScript par une seconde copie dans la réponse.
+- Écarté : Refresh brut dans le corps pour clients mobiles — non ajouté dans ce chantier navigateur.
+
+### SEC-08 — Rotation et révocation de famille commitée
+- Statut : actif
+- Source : 2026-10-21 (session [05-2026-10-20.md, l. 1715](/home/h-delaplace/.local/state/cerveau-recette/sessions/05-2026-10-20.md#L1715)) ; commit `c85104f` ; doc [docs/authentification.md#deux-jetons-pas-deux-cookies-dauthentification](../../docs/authentification.md#deux-jetons-pas-deux-cookies-dauthentification) ; mémoire [du 23/10](../old/cerveau-projet-2026-10-23.md)
+- Choix : Chaque refresh consommé est remplacé ; réutilisation, expiration ou compte inactif entraînent le rejet et la révocation de famille rapportée dans la mémoire. Sérialiser création/rotation/révocation par verrou du compte et conserver la révocation malgré une réponse 401.
+- Pourquoi : Éviter deux branches concurrentes et une révocation annulée par rollback ; corrections techniques validées sur H2.
+- Revenir dessus si : Le futur client doit sérialiser ses refresh : deux appels concurrents peuvent être traités comme un rejeu.
+
+### SEC-09 — Sept jours glissants sans maximum absolu ni purge
+- Statut : actif
+- Source : commit `c85104f` ; doc [docs/authentification.md#vérifications-et-limites](../../docs/authentification.md#vérifications-et-limites)
+- Choix : Conserver la durée glissante de refresh reprise de l’exemple ; aucune durée maximale absolue distincte ni purge planifiée des familles ajoutée.
+- Pourquoi : raison non documentée
+- Revenir dessus si : Définir une rétention ou une reconnexion absolue sans supprimer les traces nécessaires à la détection de rejeu.
+
+### SEC-10 — Logout révoque le refresh, pas le JWT déjà émis
+- Statut : actif
+- Source : commit `c85104f` ; doc [docs/authentification.md#deux-jetons-pas-deux-cookies-dauthentification](../../docs/authentification.md#deux-jetons-pas-deux-cookies-dauthentification) ; mémoire [du 23/10](../old/cerveau-projet-2026-10-23.md)
+- Choix : Logout idempotent efface le cookie et révoque une famille connue ; sans refresh connu, effacement seul. Un JWT déjà émis garde son expiration résiduelle, au plus 15 minutes.
+- Pourquoi : raison non documentée
+
+### SEC-11 — Routes à cookie protégées par JSON et origine
+- Statut : actif
+- Source : 2026-10-21 (session [05-2026-10-20.md, l. 1715](/home/h-delaplace/.local/state/cerveau-recette/sessions/05-2026-10-20.md#L1715)) ; commit `c85104f` ; doc [docs/authentification.md#protection-des-routes-à-cookie](../../docs/authentification.md#protection-des-routes-à-cookie)
+- Choix : Login/refresh/logout imposent JSON et contrôlent Origin/Fetch Metadata ; même origine navigateur seulement, sans CORS ouvert. Clients sans Origin acceptés. Les routes métier utilisent uniquement le Bearer, sans session HTTP.
+- Pourquoi : Retirer le jeton CSRF de session sans laisser les routes cookie accessibles à des appels forcés d’un autre site.
+- Code : `AuthOriginFilter` (`security`).
+- Revenir dessus si : Un front d’une autre origine ou une politique CORS est ajouté ; adapter explicitement la protection.
+
+### SEC-12 — Secret JWT obligatoire via environnement ou env local
+- Statut : actif
+- Source : 2026-10-21 (session [05-2026-10-20.md, l. 1826](/home/h-delaplace/.local/state/cerveau-recette/sessions/05-2026-10-20.md#L1826)) ; commit `c85104f` ; doc [docs/authentification.md#vérifications-et-limites](../../docs/authentification.md#vérifications-et-limites)
+- Choix : Exiger une clé Base64 d’au moins 32 octets, stable et hors Git, importable depuis .env local par application.yaml. Ne pas supposer un chargement dotenv automatique ; Secure reste configurable pour HTTPS.
+- Pourquoi : Le démarrage doit échouer sans clé valide ; le .env simplifie le lancement IDE. L’utilisateur avait aussi autorisé une clé en dur pour le TP : l’implémentation a retenu le fichier local.
+- Écarté : Clé JWT dans application.yaml versionné — déplacée dans .env ; motif de confidentialité donné par l’assistant, pas une interdiction utilisateur absolue.
+
+### SEC-13 — Basic étranger ignoré, Bearer invalide refusé
+- Statut : actif
+- Source : 2026-10-21 (session [05-2026-10-20.md, l. 1835](/home/h-delaplace/.local/state/cerveau-recette/sessions/05-2026-10-20.md#L1835)) ; commit `c85104f` ; doc [docs/audit-api-securite-2026-10-21.md#7-matrice-pratique--ce-qui-est-possible-ou-non](../../docs/audit-api-securite-2026-10-21.md#7-matrice-pratique--ce-qui-est-possible-ou-non)
+- Choix : Analyser seulement le schéma Bearer. Ignorer un ancien Basic sur route publique sans authentifier ; une route privée reste protégée. Un Bearer invalide reste refusé, sauf routes d’auth prévues pour permettre le renouvellement.
+- Pourquoi : Firefox renvoyait d’anciens identifiants Basic et bloquait la documentation pourtant publique.
+
+### SEC-14 — Documentation publique GET, HEAD et YAML
+- Statut : actif
+- Source : 2026-10-21 (session [05-2026-10-20.md, l. 1835](/home/h-delaplace/.local/state/cerveau-recette/sessions/05-2026-10-20.md#L1835)) ; commit `c85104f` ; doc [docs/api.md#consulter-la-documentation](../../docs/api.md#consulter-la-documentation)
+- Choix : Autoriser les accès publics à Swagger et aux documents OpenAPI JSON/YAML, avec HEAD sur la documentation. Ne pas en déduire la même politique HEAD pour toutes les routes métier.
+- Pourquoi : Corriger l’accès documentaire bloqué et couvrir les formats/verbres oubliés.
+
+### SEC-15 — Profils et contenus publics, données personnelles privées
+- Statut : actif
+- Source : 2026-10-21 (session [05-2026-10-20.md, l. 1437](/home/h-delaplace/.local/state/cerveau-recette/sessions/05-2026-10-20.md#L1437)) ; commit `c85104f` ; doc [docs/authentification.md#qui-peut-faire-quoi-](../../docs/authentification.md#qui-peut-faire-quoi-)
+- Choix : Exposer les profils sans mail ; réserver le compte privé à auth/me. Historiques, favoris et identité des lecteurs restent privés, y compris vis-à-vis de l’auteur de la recette.
+- Pourquoi : L’utilisateur veut des contenus/profils publics sans rendre publiques les données personnelles et l’activité.
+- Écarté : Tous les GET publics sans distinction — proposition initiale affinée pour préserver mails et activité.
+
+### SEC-16 — Activité d’autrui refusée avant recherche
+- Statut : actif
+- Source : 2026-10-21 (session [05-2026-10-20.md, l. 1466](/home/h-delaplace/.local/state/cerveau-recette/sessions/05-2026-10-20.md#L1466)) ; commit `c85104f` ; doc [docs/authentification.md#qui-peut-faire-quoi-](../../docs/authentification.md#qui-peut-faire-quoi-)
+- Choix : Limiter listes/totaux de consultations au compte courant et refuser une clé d’autrui en 403 avant recherche, qu’elle existe ou non. Le count n’est pas public.
+- Pourquoi : Ne pas révéler un lecteur ou un favori par la différence entre 403 et 404.
+
+### SEC-17 — Auteur de recette imposé par le JWT
+- Statut : actif
+- Source : 2026-10-21 (session [05-2026-10-20.md, l. 1996](/home/h-delaplace/.local/state/cerveau-recette/sessions/05-2026-10-20.md#L1996)) ; commit `c85104f` ; doc [docs/api.md#état-et-visibilité-des-recettes](../../docs/api.md#état-et-visibilité-des-recettes)
+- Choix : Supprimer auteurId des entrées Ecriture et Modification ; l’attribuer dans le service à la création et le préserver en PUT/PATCH. Le conserver en lecture.
+- Pourquoi : L’utilisateur constate qu’il ne doit pas avoir à choisir l’auteur ni pouvoir créer pour un autre compte.
+
+### SEC-18 — Ancienne visibilité booléenne des recettes
+- Statut : remplacé par SEC-19
+- Source : 2026-10-14 (session [01-2026-10-12.md, l. 1115](/home/h-delaplace/.local/state/cerveau-recette/sessions/01-2026-10-12.md#L1115)) ; doc [docs/api.md#état-et-visibilité-des-recettes](../../docs/api.md#état-et-visibilité-des-recettes)
+- Choix : Une étape du modèle utilisait publique et archive comme booléens. La proposition de défaut privé n’est pas à reporter sur l’état actuel.
+- Pourquoi : L’utilisateur avait demandé public/privé avant de choisir un enum unique.
+
+### SEC-19 — EtatRecette obligatoire, sans défaut backend
+- Statut : actif
+- Source : 2026-10-21 (session [05-2026-10-20.md, l. 2032](/home/h-delaplace/.local/state/cerveau-recette/sessions/05-2026-10-20.md#L2032)) ; commit `c85104f` ; doc [docs/api.md#état-et-visibilité-des-recettes](../../docs/api.md#état-et-visibilité-des-recettes)
+- Choix : Remplacer les booléens recette par PUBLIC/PRIVE/ARCHIVE. Auteur voit tous états ; autres seulement PUBLIC. L’état est obligatoire en POST/PUT, omissible mais non nul en PATCH.
+- Pourquoi : L’utilisateur veut que le front choisisse le défaut et que le backend impose seulement l’obligation.
+- Écarté : PRIVE choisi par défaut côté backend — explicitement refusé au profit du choix du front.
+
+### SEC-20 — Recette masquée en 404 avec message d’indisponibilité
+- Statut : actif
+- Source : 2026-10-21 (session [05-2026-10-20.md, l. 2032](/home/h-delaplace/.local/state/cerveau-recette/sessions/05-2026-10-20.md#L2032)) ; commit `c85104f` ; doc [docs/api.md#état-et-visibilité-des-recettes](../../docs/api.md#état-et-visibilité-des-recettes)
+- Choix : Filtrer recettes, enfants, liens de tags et avis par visibilité ; accès direct interdit en 404 avec message spécifique d’indisponibilité, sans distinguer privé et archivé.
+- Pourquoi : L’utilisateur veut un message comparable à une vidéo retirée ; le contrat accepte que ce message permette de déduire l’existence.
+
+### SEC-21 — Swagger manuel pour le JWT, cookie refresh automatique
+- Statut : actif
+- Source : 2026-10-21 (session [05-2026-10-20.md, l. 1981](/home/h-delaplace/.local/state/cerveau-recette/sessions/05-2026-10-20.md#L1981)) ; commit `c85104f` ; doc [docs/authentification.md#parcours-depuis-swagger](../../docs/authentification.md#parcours-depuis-swagger)
+- Choix : Se connecter puis renseigner Authorize avec le JWT ; après refresh, remplacer manuellement ce JWT. Le navigateur gère le cookie HttpOnly. Aucun front, localStorage ni renouvellement automatique Swagger ajouté.
+- Pourquoi : L’utilisateur veut pouvoir essayer depuis Swagger et confirme que la connexion fonctionne.
+
+### SEC-22 — Politique du compte archivé ou supprimé à préciser
+- Statut : à arbitrer
+- Source : 2026-10-22 (session [11-2026-10-22.md, l. 899](/home/h-delaplace/.local/state/cerveau-recette/sessions/11-2026-10-22.md#L899)) ; non commité ; doc [docs/audit-api-securite-2026-10-21.md#f05--les-suppressions-nont-pas-de-politique-complète](../../docs/audit-api-securite-2026-10-21.md#f05--les-suppressions-nont-pas-de-politique-complète)
+- Choix : Conserver le refus d’authentification d’un compte archivé/supprimé. La suppression avec dépendances, le retrait de son profil/contenu public et la restauration ne sont pas tranchés.
+- Pourquoi : raison non documentée
+
+### SEC-23 — Retrait de son activité après masquage à décider
+- Statut : à arbitrer
+- Source : doc [docs/audit-api-securite-2026-10-21.md#f08--le-retrait-dun-favori-peut-être-bloqué-par-la-visibilité](../../docs/audit-api-securite-2026-10-21.md#f08--le-retrait-dun-favori-peut-être-bloqué-par-la-visibilité)
+- Choix : L’audit constate que retirer un favori par PATCH peut être bloqué si la recette devient invisible, alors que DELETE reste permis ; lecture/édition de l’ancien avis est également à arbitrer. Ne pas présenter la recommandation comme acceptée.
+- Pourquoi : raison non documentée
+
+### SEC-24 — Anti-abus et opérations sensibles non arbitrés
+- Statut : à arbitrer
+- Source : doc [docs/audit-api-securite-2026-10-21.md#f02--les-limites-anti-abus-sont-incomplètes](../../docs/audit-api-securite-2026-10-21.md#f02--les-limites-anti-abus-sont-incomplètes) ; doc [docs/authentification.md#vérifications-et-limites](../../docs/authentification.md#vérifications-et-limites)
+- Choix : Aucune décision d’ajout de quotas, limites de débit/concurrence ou plafonds des tableaux/corps JSON n’apparaît. Vérification de mail, changement/récupération de mot de passe et réauthentification au changement de mail ne sont pas des fonctionnalités annoncées ; les recommandations de l’audit restent à arbitrer.
+- Pourquoi : raison non documentée
+

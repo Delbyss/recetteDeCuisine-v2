@@ -1,0 +1,29 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: recette-cuisine-db
+    environment:
+      POSTGRES_DB: recette_cuisine
+      POSTGRES_USER: recette
+      POSTGRES_PASSWORD: recette
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - recette_cuisine_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U recette -d recette_cuisine"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  adminer:
+    image: adminer:latest
+    container_name: recette-cuisine-adminer
+    ports:
+      - "127.0.0.1:8085:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  recette_cuisine_data:

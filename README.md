@@ -1,0 +1,99 @@
+# Recette de cuisine — TP
+
+## Prérequis
+
+JDK 25, Docker et Docker Compose. Le Maven Wrapper du backend fournit la version
+de Maven utilisée par le projet.
+
+## Démarrer
+
+À la racine du projet :
+
+```bash
+docker compose up -d --wait
+```
+
+Si Docker répond « permission denied », utiliser `sudo docker compose up -d --wait`.
+Si le service est arrêté : `sudo systemctl start docker`.
+
+Puis dans `back/recetteCuisine` :
+
+```bash
+sh mvnw spring-boot:run
+```
+
+La clé est dans `back/recetteCuisine/.env`, ignoré par Git et chargé explicitement
+par `src/main/resources/application.yaml`. Le lancement depuis la racine du dépôt
+est aussi couvert. Sur une nouvelle copie du projet : copier `.env.example` en
+`.env`, générer une clé avec `openssl rand -base64 32`, puis renseigner
+`JWT_SECRET=valeur` sans `export` ni guillemets (syntaxe properties, pas un script shell).
+Garder la même clé privée pour les prochains démarrages ; aucune clé par défaut
+n'est partagée dans les ressources. Une variable d'environnement `JWT_SECRET`
+peut toujours remplacer la valeur du fichier. Sous Windows : `.\mvnw.cmd spring-boot:run`.
+
+Ce lancement fonctionne depuis le terminal de n'importe quel IDE ou sans IDE.
+`spring-boot:run` prépare les classes via le cycle Maven jusqu'à `test-compile`,
+ce qui exécute la copie des annotations configurée dans le `pom.xml` en
+`process-classes` ; les tests ne sont pas exécutés par cette commande.
+Le Wrapper et le POM sont partagés dans Git, contrairement aux réglages locaux
+de lancement d'un IDE. Le premier lancement peut télécharger Maven.
+
+Pour utiliser le bouton Run/Debug d'un IDE qui lance directement la méthode
+`main`, configurer une tâche Maven `process-classes` avant le lancement.
+Les réglages de ce bouton dépendent de l'IDE ; ouvrir le projet comme projet Maven
+ne garantit pas que sa compilation interne exécute les plugins Maven.
+
+Pour recharger des modifications pendant l'exécution, lancer `sh mvnw process-classes`
+(Windows : `.\mvnw.cmd process-classes`). DevTools attend le signal `.reloadtrigger`
+écrit dans `target/classes` après la copie des annotations, afin de ne pas redémarrer
+sur des classes partiellement compilées. Une compilation au résultat identique ne
+déclenche pas de redémarrage. Le rapport dans les DTO conserve sa date tant que
+son contenu reste identique, pour éviter les réécritures et recompilations en boucle.
+
+Le log `Connexion PostgreSQL OK` confirme que Java a exécuté une requête
+sur la base. Une erreur de connexion fait échouer le démarrage.
+Spring Boot écoute sur le port 8080 ; les contrôleurs CRUD sont sous `/api/v1/`.
+Les contenus et profils publics sont consultables sans connexion. Les écritures
+utilisent un JWT Bearer de 15 minutes, renouvelable avec un refresh token de
+7 jours en cookie HttpOnly et rotation, y compris en profil `dev`.
+La connexion utilise l'adresse mail et le mot de passe du compte créé ; plus de
+compte temporaire `user` ni de HTTP Basic. Voir [le parcours de connexion](docs/authentification.md)
+et [les erreurs de l'API](docs/erreurs-api.md).
+
+## Interface Adminer
+
+Ouvrir <http://localhost:8085> et saisir :
+
+- Système : PostgreSQL
+- Serveur : `postgres` (nom du service Docker, pas `localhost`)
+- Utilisateur : `recette`
+- Mot de passe : `recette`
+- Base de données : `recette_cuisine`
+
+Adminer permet d'inspecter les tables, contraintes et données, et d'exécuter du SQL.
+Une base neuve ne contient pas de données métier initiales. La première inscription
+sans image choisie génère au besoin une image STANDARD avec un vrai PNG local.
+Les JPEG/PNG personnels sont envoyés via `/api/v1/images/upload/`, avec contrôle
+du contenu réel et accès public seulement pendant leur utilisation. Voir
+[le fonctionnement et les limites des images](docs/images.md).
+
+## Arrêter
+
+Arrêter Java avec Ctrl+C, puis à la racine :
+
+```bash
+docker compose down
+```
+
+Utiliser également `sudo` ici si l'accès à Docker le nécessite.
+
+PostgreSQL utilise le volume Docker nommé `recette_cuisine_data` : son contenu
+survit à l'arrêt et à la recréation des conteneurs (`docker compose down` le conserve).
+Spring Boot garde `ddl-auto: create-drop` : Hibernate recrée les tables des entités
+au démarrage et les supprime à l'arrêt normal. Le volume ne protège donc pas ces
+tables d'une remise à zéro par Java. PostgreSQL et Adminer sont exposés uniquement
+sur la machine locale.
+
+## Compiler
+
+Dans `back/recetteCuisine` : `mvn verify`.
