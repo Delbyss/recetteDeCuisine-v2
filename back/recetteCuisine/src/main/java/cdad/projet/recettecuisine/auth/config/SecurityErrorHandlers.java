@@ -50,7 +50,7 @@ public final class SecurityErrorHandlers {
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         var output = new ServletServerHttpResponse(response);
         output.setStatusCode(status);
-        output.getHeaders().putAll(ApiProblemResponses.headers(status, HttpHeaders.EMPTY));
+        output.getHeaders().putAll(ApiProblemResponses.headers(HttpHeaders.EMPTY));
         // Convertisseur Spring/Jackson 3 : le même ProblemDetail que MVC, pas de JSON concaténé à la main.
         JSON.write(problem, MediaType.APPLICATION_PROBLEM_JSON, output);
         output.flush();

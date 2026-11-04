@@ -7,6 +7,7 @@ import cdad.projet.recettecuisine.persistance.repositories.ImgRepository;
 import cdad.projet.recettecuisine.service.commons.AbstractService;
 import cdad.projet.recettecuisine.service.commons.exceptions.BadRequestException;
 import cdad.projet.recettecuisine.service.commons.exceptions.ConflictException;
+import cdad.projet.recettecuisine.service.commons.exceptions.ContentTooLargeException;
 import cdad.projet.recettecuisine.service.commons.exceptions.ForbiddenException;
 import cdad.projet.recettecuisine.service.commons.exceptions.ServiceException;
 
@@ -15,11 +16,9 @@ import java.util.Objects;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
-import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Images : je vois celles de ImgRepository.VISIBLE ; la liste est ma galerie (mes images et celles par défaut).
@@ -100,8 +99,7 @@ public class ImgServiceImpl extends AbstractService<Img, Long, ImgRepository> im
         }
     }
 
-    private ResponseStatusException tropGrande() {
-        return new ResponseStatusException(HttpStatus.CONTENT_TOO_LARGE,
-                "L'image ne doit pas dépasser " + properties.maxSize().toMegabytes() + " Mo.");
+    private ContentTooLargeException tropGrande() {
+        return new ContentTooLargeException("L'image ne doit pas dépasser " + properties.maxSize().toMegabytes() + " Mo.");
     }
 }

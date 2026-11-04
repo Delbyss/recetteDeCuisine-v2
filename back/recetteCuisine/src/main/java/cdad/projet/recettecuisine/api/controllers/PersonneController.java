@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.*;
 import tools.jackson.databind.JsonNode;
 
 /** CRUD des personnes et inscription avec hachage du mot de passe. */
+/** Pas de suppression de compte dans ce TP (recettes, avis, images et jetons en dépendent) : route retirée. */
 @RestController
 @RequestMapping("/api/v1/personnes/")
 public class PersonneController extends CrudControllerSupport<Personne, Long, PersonneEcritureDto, PersonneModificationDto, PersonneLectureDto> {
@@ -54,7 +55,4 @@ public class PersonneController extends CrudControllerSupport<Personne, Long, Pe
     @PatchMapping(value = "{id}/", consumes = "application/json")
     @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(mediaType = "application/json", schema = @Schema(implementation = PersonneModificationDto.class)))
     public ResponseEntity<PersonneLectureDto> patch(@PathVariable Long id, @RequestBody JsonNode request) { return modify(id, request, PersonneModificationDto.class); }
-
-    @DeleteMapping("{id}/")
-    public ResponseEntity<Void> delete(@PathVariable Long id) { return remove(id); }
 }

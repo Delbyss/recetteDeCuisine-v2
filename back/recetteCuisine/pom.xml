@@ -209,8 +209,7 @@
     <!--
         Tests : jamais lancés automatiquement (maven.test.skip = true ci-dessus).
           sh mvnw test -Pcopieur : tests du copieur de contraintes (utils/copiecontraintes), doivent passer.
-          sh mvnw test -Pguide   : tous les tests repris de l'ancien projet ; échecs de compilation attendus tant que
-                                   la V2 n'est pas recodée : ils servent de liste des oublis.
+          Scénario HTTP de l'API (appli lancée) : bash src/test/http/scenario.sh [port], voir l'en-tête du script.
     -->
     <profiles>
         <profile>
@@ -230,32 +229,6 @@
                                     <testIncludes>
                                         <testInclude>cdad/projet/recettecuisine/utils/copiecontraintes/**</testInclude>
                                     </testIncludes>
-                                </configuration>
-                            </execution>
-                        </executions>
-                    </plugin>
-                </plugins>
-            </build>
-        </profile>
-        <profile>
-            <id>guide</id>
-            <properties>
-                <maven.test.skip>false</maven.test.skip>
-            </properties>
-            <build>
-                <plugins>
-                    <plugin>
-                        <groupId>org.apache.maven.plugins</groupId>
-                        <artifactId>maven-compiler-plugin</artifactId>
-                        <executions>
-                            <execution>
-                                <id>default-testCompile</id>
-                                <configuration>
-                                    <!-- Toutes les erreurs, pas seulement les 100 premières : c'est la liste des oublis. -->
-                                    <compilerArgs>
-                                        <arg>-Xmaxerrs</arg>
-                                        <arg>10000</arg>
-                                    </compilerArgs>
                                 </configuration>
                             </execution>
                         </executions>

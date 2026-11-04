@@ -1,7 +1,12 @@
 package cdad.projet.recettecuisine.service.commons.exceptions;
 
-/** Erreur métier prévue : le message est destiné au client, la cause reste dans les logs. */
-public abstract class BusinessException extends RuntimeException {
+/**
+ * Erreur métier prévue : le message est destiné au client, la cause reste dans les logs.
+ * Liste fermée (sealed) : chaque sous-classe a son statut HTTP dans GlobalExceptionHandler, et le compilateur
+ * signale un statut oublié si on en ajoute une.
+ */
+public abstract sealed class BusinessException extends RuntimeException
+        permits BadRequestException, ForbiddenException, NotFoundException, ConflictException, ContentTooLargeException {
     /**
      * @param clientMessage message métier destiné au client, sans détail technique
      */

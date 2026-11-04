@@ -1,7 +1,7 @@
 package cdad.projet.recettecuisine.service.commons.exceptions;
 
 /** Un conflit identifié explicitement par le métier, pas toute erreur SQL. */
-public class ConflictException extends BusinessException {
+public final class ConflictException extends BusinessException {
     public ConflictException(String clientMessage) {
         super(clientMessage);
     }

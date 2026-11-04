@@ -19,8 +19,8 @@ public final class ApiProblemResponses {
         return ProblemDetail.forStatusAndDetail(status, publicMessage);
     }
 
-    /** Préserve les en-têtes Spring (Allow, Accept, etc.) sans inventer de challenge HTTP Basic. */
-    public static HttpHeaders headers(HttpStatusCode status, HttpHeaders original) {
+    /** Garde les en-têtes de Spring (Allow, Accept…) et impose le type application/problem+json. */
+    public static HttpHeaders headers(HttpHeaders original) {
         var headers = new HttpHeaders();
         headers.putAll(original);
         headers.setContentType(MediaType.APPLICATION_PROBLEM_JSON);
@@ -29,6 +29,6 @@ public final class ApiProblemResponses {
 
     /** Réponse MVC hors exceptions natives de Spring, qui apportent déjà leurs propres en-têtes. */
     public static ResponseEntity<ProblemDetail> reply(HttpStatusCode status, String publicMessage) {
-        return new ResponseEntity<>(problem(status, publicMessage), headers(status, HttpHeaders.EMPTY), status);
+        return new ResponseEntity<>(problem(status, publicMessage), headers(HttpHeaders.EMPTY), status);
     }
 }

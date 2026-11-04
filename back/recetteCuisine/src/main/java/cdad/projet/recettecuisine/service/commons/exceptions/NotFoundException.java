@@ -1,7 +1,7 @@
 package cdad.projet.recettecuisine.service.commons.exceptions;
 
 /** Ressource demandée ou référence fournie introuvable (404). */
-public class NotFoundException extends BusinessException {
+public final class NotFoundException extends BusinessException {
     public NotFoundException(String clientMessage) {
         super(clientMessage);
     }

@@ -3,24 +3,21 @@ package cdad.projet.recettecuisine.api.erreurs;
 import cdad.projet.recettecuisine.service.commons.exceptions.BadRequestException;
 import cdad.projet.recettecuisine.service.commons.exceptions.BusinessException;
 import cdad.projet.recettecuisine.service.commons.exceptions.ConflictException;
+import cdad.projet.recettecuisine.service.commons.exceptions.ContentTooLargeException;
 import cdad.projet.recettecuisine.service.commons.exceptions.ForbiddenException;
 import cdad.projet.recettecuisine.service.commons.exceptions.KnownConflict;
 import cdad.projet.recettecuisine.service.commons.exceptions.NotFoundException;
-import cdad.projet.recettecuisine.service.commons.exceptions.UnauthorizedException;
 
 import jakarta.persistence.LockTimeoutException;
 import jakarta.persistence.OptimisticLockException;
 import jakarta.persistence.PessimisticLockException;
 import jakarta.validation.ConstraintViolationException;
-import jakarta.validation.ElementKind;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.TypeMismatchException;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
@@ -33,24 +30,23 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.validation.ObjectError;
-import org.springframework.validation.method.ParameterErrors;
 import org.springframework.web.bind.MethodArgumentNotValidException;
-import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
-import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
-import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 import static cdad.projet.recettecuisine.api.erreurs.ApiProblemResponses.*;
 
 /**
- * Traduit toutes les erreurs MVC en ProblemDetail, rangées par couche d'origine :
- * 1. contrôleur / DTO (saisie), 2. service (métier), 3. authentification, 4. Spring et erreurs 500.
- * Seuls les messages prévus pour le client sont publiés ; les détails techniques restent dans les logs.
- * Les erreurs levées dans les filtres de sécurité passent par auth/config/SecurityErrorHandlers, au même format.
+ * Traduit toutes les erreurs en ProblemDetail (JSON standard des erreurs), rangées par origine :
+ * 1. saisie du client (400), 2. règles métier (400, 403, 404, 409, 413), 3. authentification (401, 403),
+ * 4. base de données (400, 409) et erreurs de Spring, 5. tout le reste (500).
+ * Le client ne reçoit que des messages écrits pour lui ; les détails techniques restent dans les logs.
+ * Sécurité : 401/403/500 gardent un message générique (on ne dit pas pourquoi l'accès échoue).
+ * Les erreurs des filtres de sécurité passent par auth/config/SecurityErrorHandlers, au même format.
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
@@ -61,7 +57,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     public record InputError(String field, String message) {}
 
     // =====================================================================
-    // 1. CONTRÔLEUR / DTO — requête mal formée ou invalide (400)
+    // 1. SAISIE DU CLIENT (400) — corps JSON, paramètres d'URL, formulaire
     //    Messages : ceux des annotations des DTO (copiées depuis les entités).
     // =====================================================================
 
@@ -69,43 +65,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException error,
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-        var errors = error.getBindingResult().getAllErrors().stream()
-                .map(item -> inputError(item, "$")).toList();
+        var errors = error.getBindingResult().getAllErrors().stream().map(GlobalExceptionHandler::inputError).toList();
         return handleExceptionInternal(error, validationProblem(errors), headers, status, request);
-    }
-
-    /** Paramètres de méthode validés (chemin, requête) ; une valeur de retour invalide est une erreur serveur. */
-    @Override
-    protected ResponseEntity<Object> handleHandlerMethodValidationException(HandlerMethodValidationException error,
-            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-        if (error.isForReturnValue()) return handleExceptionInternal(error, null, headers, status, request);
-        var errors = new ArrayList<InputError>();
-        for (var result : error.getParameterValidationResults()) {
-            String parameter = Objects.toString(result.getMethodParameter().getParameterName(), "$param");
-            if (result instanceof ParameterErrors binding) {
-                binding.getAllErrors().forEach(item -> errors.add(inputError(item, parameter)));
-            } else {
-                result.getResolvableErrors().forEach(item -> errors.add(new InputError(parameter,
-                        Objects.toString(item.getDefaultMessage(), INVALID_INPUT))));
-            }
-        }
-        error.getCrossParameterValidationResults().forEach(item -> errors.add(new InputError("$",
-                Objects.toString(item.getDefaultMessage(), INVALID_INPUT))));
-        return handleExceptionInternal(error, validationProblem(errors), headers, status, request);
-    }
-
-    /** Validation explicite des seuls champs envoyés en PATCH (PatchSupport). */
-    @ExceptionHandler(ConstraintViolationException.class)
-    public ResponseEntity<ProblemDetail> validation(ConstraintViolationException error) {
-        for (var violation : error.getConstraintViolations()) {
-            for (var node : violation.getPropertyPath()) {
-                if (node.getKind() == ElementKind.RETURN_VALUE) return unexpected(error);
-            }
-        }
-        var errors = error.getConstraintViolations().stream()
-                .map(item -> new InputError(item.getPropertyPath().toString(), item.getMessage())).toList();
-        return new ResponseEntity<>(validationProblem(errors), headers(HttpStatus.BAD_REQUEST, HttpHeaders.EMPTY),
-                HttpStatus.BAD_REQUEST);
     }
 
     /** JSON absent, mal formé, ou valeur impossible à convertir (avant toute validation). */
@@ -127,64 +88,36 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 "Le type ou le format de ce paramètre est incorrect."))), headers, status, request);
     }
 
-    /** Paramètre de requête obligatoire absent. */
+    /** Champ de formulaire absent (ex. envoi d'image sans « fichier »). */
     @Override
-    protected ResponseEntity<Object> handleMissingServletRequestParameter(MissingServletRequestParameterException error,
+    protected ResponseEntity<Object> handleMissingServletRequestPart(MissingServletRequestPartException error,
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-        return handleExceptionInternal(error, validationProblem(List.of(new InputError(error.getParameterName(),
-                "Ce paramètre est obligatoire."))), headers, status, request);
+        return handleExceptionInternal(error, validationProblem(List.of(new InputError(error.getRequestPartName(),
+                "Ce champ du formulaire est obligatoire."))), headers, status, request);
     }
 
     // =====================================================================
-    // 2. SERVICE — règles métier (400, 401, 403, 404, 409)
-    //    Messages : ceux des exceptions métier (service/commons/exceptions) et de KnownConflict.
+    // 2. RÈGLES MÉTIER — exceptions de service/commons/exceptions
+    //    Message publié tel quel : il est écrit pour le client.
     // =====================================================================
 
-    /** Chaque exception métier a son statut ; son message est publié tel quel. */
+    /** Liste fermée (sealed) : un nouveau type d'exception métier sans statut ne compile pas. */
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ProblemDetail> business(BusinessException error) {
         HttpStatus status = switch (error) {
             case BadRequestException ignored -> HttpStatus.BAD_REQUEST;
-            case UnauthorizedException ignored -> HttpStatus.UNAUTHORIZED;
             case ForbiddenException ignored -> HttpStatus.FORBIDDEN;
             case NotFoundException ignored -> HttpStatus.NOT_FOUND;
             case ConflictException ignored -> HttpStatus.CONFLICT;
-            default -> throw new IllegalStateException("Exception métier non associée à un statut", error);
+            case ContentTooLargeException ignored -> HttpStatus.CONTENT_TOO_LARGE;
         };
         if (error.getCause() != null) log.warn("Erreur métier : {}", error.getMessage(), error);
         return reply(status, error.getMessage());
     }
 
-    /** Seules les contraintes SQL listées dans KnownConflict deviennent un 409 ; les autres restent des 500. */
-    @ExceptionHandler(DataIntegrityViolationException.class)
-    public ResponseEntity<ProblemDetail> integrity(DataIntegrityViolationException error) {
-        for (Throwable cause = error; cause != null; cause = cause.getCause()) {
-            if (cause instanceof org.hibernate.exception.ConstraintViolationException constraint) {
-                var conflict = KnownConflict.fromConstraint(constraint.getConstraintName());
-                if (conflict.isPresent()) return reply(HttpStatus.CONFLICT, conflict.get().clientMessage());
-            }
-        }
-        return unexpected(error);
-    }
-
-    /** Version JPA périmée : quelqu'un a modifié la ressource entre la lecture et l'écriture. */
-    @ExceptionHandler({OptimisticLockingFailureException.class, OptimisticLockException.class,
-            org.hibernate.StaleStateException.class})
-    public ResponseEntity<ProblemDetail> optimistic(Exception error) {
-        log.warn("Conflit de version", error);
-        return reply(HttpStatus.CONFLICT, "Cette ressource a changé. Actualisez-la avant de réessayer.");
-    }
-
-    /** Verrou SQL non obtenu (écritures concurrentes). */
-    @ExceptionHandler({PessimisticLockingFailureException.class, PessimisticLockException.class, LockTimeoutException.class})
-    public ResponseEntity<ProblemDetail> locked(Exception error) {
-        log.warn("Conflit de verrouillage", error);
-        return reply(HttpStatus.CONFLICT, "Cette ressource est en cours de modification. Réessayez dans un instant.");
-    }
-
     // =====================================================================
-    // 3. AUTH — Spring Security levé pendant MVC (401, 403)
-    //    Messages fixes (ApiProblemResponses), identiques à ceux des filtres de sécurité.
+    // 3. AUTHENTIFICATION — levée par Spring Security pendant la requête
+    //    Messages fixes et génériques (sécurité), identiques à ceux des filtres.
     // =====================================================================
 
     /** Non connecté, jeton invalide ou identifiants faux (login) : jamais le détail de l'échec. */
@@ -193,43 +126,65 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return reply(HttpStatus.UNAUTHORIZED, UNAUTHENTICATED);
     }
 
-    /** Connecté mais accès refusé (levé par Spring Security). */
+    /** Connecté mais accès refusé par Spring Security. */
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ProblemDetail> forbidden(AccessDeniedException error) {
         return reply(HttpStatus.FORBIDDEN, ACCESS_DENIED);
     }
 
     // =====================================================================
-    // 4. SPRING / 500 — erreurs natives MVC (404, 405, 415...) et imprévus
-    //    Les 500 ne publient jamais leur cause : message générique, trace dans les logs.
+    // 4. BASE DE DONNÉES ET TOUT LE RESTE
+    //    Une erreur de base arrive seule ou emballée (souvent au commit) : on cherche dans toute la chaîne
+    //    des causes, à un seul endroit (reconnaitre). Sinon : 500 générique, détail dans les logs.
     // =====================================================================
 
-    /** Tout le reste : panne de mapper, SQL non prévue, ServiceException, bug. */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ProblemDetail> unexpected(Exception error) {
-        // Au commit, JPA peut envelopper un conflit de concurrence ou une entité invalide (ex. tag créé
-        // depuis une recette) : ne reconnaître que ces familles précises.
         for (Throwable cause = error; cause != null; cause = cause.getCause()) {
-            // cause != error : validation() renvoie ici une violation non emballée (valeur de retour), sans boucle.
-            if (cause != error && cause instanceof ConstraintViolationException violations) return validation(violations);
-            if (cause instanceof OptimisticLockingFailureException || cause instanceof OptimisticLockException
-                    || cause instanceof org.hibernate.StaleStateException) return optimistic(error);
-            if (cause instanceof PessimisticLockingFailureException || cause instanceof PessimisticLockException
-                    || cause instanceof LockTimeoutException) return locked(error);
+            var reponse = reconnaitre(cause, error);
+            if (reponse != null) return reponse;
         }
         log.error("Erreur inattendue", error);
         return reply(HttpStatus.INTERNAL_SERVER_ERROR, INTERNAL_ERROR);
     }
 
-    /** Point de sortie des erreurs natives MVC : garde leurs en-têtes (Allow, Accept...), traduit le message. */
+    /** La réponse prévue pour cette cause, ou null si elle n'est pas reconnue. */
+    private static ResponseEntity<ProblemDetail> reconnaitre(Throwable cause, Exception error) {
+        // Entité ou PATCH invalide (validation des contraintes) : 400 avec la liste des champs.
+        if (cause instanceof ConstraintViolationException violations) {
+            return new ResponseEntity<>(validationProblem(violations.getConstraintViolations().stream()
+                    .map(item -> new InputError(item.getPropertyPath().toString(), item.getMessage())).toList()),
+                    headers(HttpHeaders.EMPTY), HttpStatus.BAD_REQUEST);
+        }
+        // Contrainte SQL : seules celles de KnownConflict deviennent un 409 ; les autres restent des 500.
+        if (cause instanceof org.hibernate.exception.ConstraintViolationException constraint) {
+            return KnownConflict.fromConstraint(constraint.getConstraintName())
+                    .map(conflict -> reply(HttpStatus.CONFLICT, conflict.clientMessage())).orElse(null);
+        }
+        // Verrou optimiste (@Version) : quelqu'un a modifié la ressource entre la lecture et l'écriture.
+        if (cause instanceof OptimisticLockingFailureException || cause instanceof OptimisticLockException
+                || cause instanceof org.hibernate.StaleStateException) {
+            log.warn("Conflit de version", error);
+            return reply(HttpStatus.CONFLICT, "Cette ressource a changé. Actualisez-la avant de réessayer.");
+        }
+        // Verrou pessimiste non obtenu à temps (écritures simultanées).
+        if (cause instanceof PessimisticLockingFailureException || cause instanceof PessimisticLockException
+                || cause instanceof LockTimeoutException) {
+            log.warn("Conflit de verrouillage", error);
+            return reply(HttpStatus.CONFLICT, "Cette ressource est en cours de modification. Réessayez dans un instant.");
+        }
+        return null;
+    }
+
+    /** Point de sortie des erreurs natives de Spring (404, 405, 413, 415…) : garde leurs en-têtes, traduit le message. */
     @Override
     protected ResponseEntity<Object> handleExceptionInternal(Exception error, Object body,
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         if (status.is5xxServerError()) {
-            log.error("Erreur interne MVC", error);
+            log.error("Erreur interne Spring", error);
             body = problem(status, INTERNAL_ERROR);
         } else if (body == null) {
-            String detail = switch (status.value()) {
+            body = problem(status, switch (status.value()) {
                 case 400 -> "La requête est invalide.";
                 case 401 -> UNAUTHENTICATED;
                 case 403 -> ACCESS_DENIED;
@@ -239,20 +194,17 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 case 413 -> "Le fichier envoyé est trop volumineux.";
                 case 415 -> "Le type de contenu envoyé n'est pas pris en charge.";
                 default -> "La requête ne peut pas être traitée.";
-            };
-            // La raison d'une ResponseStatusException 4xx est un message écrit par notre code.
-            if (error instanceof ResponseStatusException response && response.getReason() != null) detail = response.getReason();
-            body = problem(status, detail);
+            });
         }
-        return super.handleExceptionInternal(error, body, headers(status, headers), status, request);
+        return super.handleExceptionInternal(error, body, headers(headers), status, request);
     }
 
     // =====================================================================
     // Outils de formatage des erreurs de saisie
     // =====================================================================
 
-    private static InputError inputError(ObjectError error, String fallbackField) {
-        String field = error instanceof FieldError item ? item.getField() : fallbackField;
+    private static InputError inputError(ObjectError error) {
+        String field = error instanceof FieldError item ? item.getField() : "$";
         String message = error instanceof FieldError item && item.isBindingFailure()
                 ? "Le type ou le format de ce champ est incorrect."
                 : Objects.toString(error.getDefaultMessage(), INVALID_INPUT);
