@@ -13,7 +13,7 @@
 ## V2 — points ouverts (2026-11-03, après reprise)
 - Vérifié le 03/11 : compilation OK ; guide `-Pguide` 25 erreurs de compilation (23 images, 2 publication/contenu imbriqué) ; tests lancés hors 8 classes non compilables : 171, 167 OK, 4 échecs attendus (`ApiControllersTest`) ; scénario HTTP sur PostgreSQL 67/67. `pom.xml` restauré (aucune exclusion permanente).
 - À faire, détaillé dans le rapport (partie B) : B1 contenu imbriqué ignoré dans les DTO d'écriture de Recette · B2 gel après publication et archivage au DELETE · B3 suppression d'un compte avec recettes → 500 (vérifié ; F05 comptes) · B4 module image · B5 associations (avis/tags par recette, F07, F08) · B6 open-in-view · B7 VS Code écrase `target/classes` (prouvé) · B8 répétition des contrôleurs · B9 F01/F09/F02 + avertissements.
-- Non repris et encore vides : `RecettePublication`, `RecetteContenuUpdater`, `AbstractRecipeElementService`, `ImgService(Impl)`, `ImgController`, stockage/sanitizer d'image.
+- Non repris et encore vides : `RecettePublication`, `RecetteContenuUpdater`, `ImgService(Impl)`, `ImgController`, stockage/sanitizer d'image.
 - `ImgModificationDto` ne porte pas `isProprietaireCoherent()` contrairement à `ImgEcritureDto` : décision utilisateur ouverte (à traiter avec B4).
 
 ## Réflexions en cours / idées notées

@@ -2,7 +2,7 @@ package cdad.projet.recettecuisine.auth;
 
 import cdad.projet.recettecuisine.auth.config.AuthProperties;
 
-import cdad.projet.recettecuisine.auth.jwt.JwtUtils;
+import cdad.projet.recettecuisine.auth.access.AccessTokenServiceImpl;
 
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class JwtUtilsTest {
+class AccessTokenServiceTest {
     private static final String SECRET = Base64.getEncoder().encodeToString(new byte[32]);
     private final MutableAuthClock clock = new MutableAuthClock();
 
@@ -22,7 +22,7 @@ class JwtUtilsTest {
 
     @Test
     void expirationIsAbsoluteAfterFifteenMinutesNotExtendedByUse() {
-        var jwt = new JwtUtils(properties(SECRET), clock);
+        var jwt = new AccessTokenServiceImpl(properties(SECRET), clock);
         var issued = jwt.generateToken(7L);
         assertEquals(clock.instant().plusSeconds(900), issued.expiresAt());
         assertEquals(7L, jwt.getPersonneId(issued.value()));
@@ -34,9 +34,9 @@ class JwtUtilsTest {
 
     @Test
     void anotherKeyTamperingMissingExpirationWrongIssuerAndInvalidSubjectAreRejected() {
-        var jwt = new JwtUtils(properties(SECRET), clock);
+        var jwt = new AccessTokenServiceImpl(properties(SECRET), clock);
         String value = jwt.generateToken(7L).value();
-        var other = new JwtUtils(properties(Base64.getEncoder().encodeToString("a different secret with 32 bytes!".getBytes(java.nio.charset.StandardCharsets.UTF_8))), clock);
+        var other = new AccessTokenServiceImpl(properties(Base64.getEncoder().encodeToString("a different secret with 32 bytes!".getBytes(java.nio.charset.StandardCharsets.UTF_8))), clock);
         assertThrows(JwtException.class, () -> other.getPersonneId(value));
         assertThrows(JwtException.class, () -> jwt.getPersonneId(value.substring(0, value.length() - 8) + "tampered"));
         var key = new SecretKeySpec(new byte[32], "HmacSHA256");
@@ -54,8 +54,8 @@ class JwtUtilsTest {
     @Test
     void missingWeakOrInvalidSecretsAndInvalidDurationsFailAtStartup() {
         assertThrows(IllegalArgumentException.class, () -> properties(""));
-        assertThrows(IllegalArgumentException.class, () -> new JwtUtils(properties("not-base64!"), clock));
-        assertThrows(IllegalArgumentException.class, () -> new JwtUtils(properties("YWJj"), clock));
+        assertThrows(IllegalArgumentException.class, () -> new AccessTokenServiceImpl(properties("not-base64!"), clock));
+        assertThrows(IllegalArgumentException.class, () -> new AccessTokenServiceImpl(properties("YWJj"), clock));
         assertThrows(IllegalArgumentException.class, () -> new AuthProperties(SECRET, Duration.ZERO, Duration.ofDays(7), false));
         assertThrows(IllegalArgumentException.class, () -> new AuthProperties(SECRET, Duration.ofDays(8), Duration.ofDays(7), false));
     }

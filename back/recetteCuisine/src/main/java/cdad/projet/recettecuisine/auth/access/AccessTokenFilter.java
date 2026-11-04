@@ -1,4 +1,4 @@
-package cdad.projet.recettecuisine.auth.jwt;
+package cdad.projet.recettecuisine.auth.access;
 
 import cdad.projet.recettecuisine.auth.config.AuthOriginFilter;
 import cdad.projet.recettecuisine.auth.config.SecurityErrorHandlers;
@@ -18,11 +18,14 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /** Aucun cookie/session n'authentifie une requête métier : seulement Authorization: Bearer. */
-public class AuthJwtFilter extends OncePerRequestFilter {
-    private final JwtUtils jwt;
+public class AccessTokenFilter extends OncePerRequestFilter {
+    private final AccessTokenService accessTokens;
     private final PersonneUserDetailsService users;
 
-    public AuthJwtFilter(JwtUtils jwt, PersonneUserDetailsService users) { this.jwt = jwt; this.users = users; }
+    public AccessTokenFilter(AccessTokenService accessTokens, PersonneUserDetailsService users) {
+        this.accessTokens = accessTokens;
+        this.users = users;
+    }
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
@@ -41,7 +44,7 @@ public class AuthJwtFilter extends OncePerRequestFilter {
                 if (header.length() <= 7) throw new BadCredentialsException("Jeton requis.");
                 Long id;
                 try {
-                    id = jwt.getPersonneId(header.substring(7));
+                    id = accessTokens.getPersonneId(header.substring(7));
                 } catch (JwtException | IllegalArgumentException error) {
                     throw new BadCredentialsException("Jeton invalide.");
                 }

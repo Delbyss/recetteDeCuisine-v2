@@ -31,7 +31,7 @@ import cdad.projet.recettecuisine.service.recette.IngredientServiceImpl;
 import cdad.projet.recettecuisine.service.InscriptionServiceImpl;
 import cdad.projet.recettecuisine.api.mappers.commons.JpaEntityReferences;
 import cdad.projet.recettecuisine.api.config.JwtOpenApiConfiguration;
-import cdad.projet.recettecuisine.auth.jwt.JwtUtils;
+import cdad.projet.recettecuisine.auth.access.AccessTokenServiceImpl;
 import cdad.projet.recettecuisine.service.img.LocalImageStorage;
 import cdad.projet.recettecuisine.service.commons.exceptions.NotFoundException;
 import cdad.projet.recettecuisine.api.config.OpenApiConfiguration;
@@ -475,7 +475,7 @@ class JwtAuthenticationTest {
     @Import({ApiSecurityConfig.class, PersonneUserDetailsService.class, CurrentPersonne.class, ResourcePermissions.class,
             AuthController.class, PersonneController.class, RecetteController.class, ConsultationController.class,
             ImgController.class, IngredientController.class, TagController.class, GlobalExceptionHandler.class,
-            PatchSupport.class, OpenApiConfiguration.class, JwtOpenApiConfiguration.class, JwtUtils.class, RefreshTokenServiceImpl.class,
+            PatchSupport.class, OpenApiConfiguration.class, JwtOpenApiConfiguration.class, AccessTokenServiceImpl.class, AuthServiceImpl.class, RefreshTokenServiceImpl.class,
             PersonneServiceImpl.class, RecetteServiceImpl.class, cdad.projet.recettecuisine.service.recette.RecetteContenuUpdater.class,
             ConsultationServiceImpl.class, ImgServiceImpl.class,
             IngredientServiceImpl.class, TagServiceImpl.class, InscriptionServiceImpl.class})

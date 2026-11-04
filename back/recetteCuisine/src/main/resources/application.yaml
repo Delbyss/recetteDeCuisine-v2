@@ -30,8 +30,9 @@ spring:
 
   servlet:
     multipart:
-      max-file-size: ${app.images.max-size}
-      max-request-size: 6MB
+      # Filet de sécurité un peu au-dessus de app.images.max-size : la vraie limite et son message sont dans ImgServiceImpl.
+      max-file-size: 6MB
+      max-request-size: 7MB
 
 app:
   images:

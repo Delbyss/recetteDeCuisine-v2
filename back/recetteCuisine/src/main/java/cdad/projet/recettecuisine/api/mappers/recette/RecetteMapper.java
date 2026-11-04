@@ -19,11 +19,16 @@ import cdad.projet.recettecuisine.api.dtos.recette.RecetteLectureDto;
 import cdad.projet.recettecuisine.api.dtos.recette.RecetteModificationDto;
 import cdad.projet.recettecuisine.api.dtos.recette.RecetteResumeDto;
 import cdad.projet.recettecuisine.api.dtos.recette.UstensileRecetteDto;
+import cdad.projet.recettecuisine.api.dtos.recette.RecetteContenuDto;
+import cdad.projet.recettecuisine.api.dtos.recette.tag.TagLectureDto;
+import cdad.projet.recettecuisine.persistance.entities.associations.RecetteTag;
+import cdad.projet.recettecuisine.service.recette.RecetteService;
 import org.mapstruct.*;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
+import java.util.List;
 
 @Mapper(config = DtoMapperConfig.class)
 public interface RecetteMapper extends EntityDtoMapper<Recette, RecetteEcritureDto, RecetteModificationDto, RecetteLectureDto> {
@@ -49,10 +54,43 @@ public interface RecetteMapper extends EntityDtoMapper<Recette, RecetteEcritureD
     @Mapping(target = "texte", source = "texte")
     UstensileRecetteDto toUstensileDto(Ustensile entity);
 
+    /** Le tag lié, vu depuis la recette. */
+    @BeanMapping(ignoreByDefault = true)
+    @Mapping(target = "id", source = "tag.id")
+    @Mapping(target = "version", source = "tag.version")
+    @Mapping(target = "nom", source = "tag.nom")
+    TagLectureDto toTagDto(RecetteTag lien);
+
+    /** Listes envoyées → nouveaux éléments (id envoyé ignoré : la liste remplace l'ancienne) ; null reste null. */
+    default RecetteService.Contenu toContenu(RecetteContenuDto dto) {
+        return new RecetteService.Contenu(toIngredients(dto.getIngredients()), toEtapes(dto.getEtapes()),
+                toUstensiles(dto.getUstensiles()), dto.getTags());
+    }
+
+    List<Ingredient> toIngredients(List<IngredientRecetteDto> dtos);
+
+    List<Etape> toEtapes(List<EtapeRecetteDto> dtos);
+
+    List<Ustensile> toUstensiles(List<UstensileRecetteDto> dtos);
+
+    @BeanMapping(ignoreByDefault = true)
+    @Mapping(target = "texte", source = "texte")
+    Ingredient toIngredient(IngredientRecetteDto dto);
+
+    @BeanMapping(ignoreByDefault = true)
+    @Mapping(target = "ordre", source = "ordre")
+    @Mapping(target = "texte", source = "texte")
+    Etape toEtape(EtapeRecetteDto dto);
+
+    @BeanMapping(ignoreByDefault = true)
+    @Mapping(target = "texte", source = "texte")
+    Ustensile toUstensile(UstensileRecetteDto dto);
+
     @Mapping(target = "imgId", source = "img", qualifiedByName = "identifier")
     @Mapping(target = "ingredients", ignore = true)
     @Mapping(target = "etapes", ignore = true)
     @Mapping(target = "ustensiles", ignore = true)
+    @Mapping(target = "tags", ignore = true)
     RecetteModificationDto toModificationDto(Recette entity);
 
     /** Assemblage initial uniquement : ID/version/dates/auteur/collections ne sont pas copiés. */

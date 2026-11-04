@@ -17,22 +17,25 @@ import jakarta.validation.Valid;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PagedModel;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import tools.jackson.databind.JsonNode;
 
 /**
- * CRUD simple : la liste renvoie le résumé, le détail inclut ingrédients, étapes et ustensiles.
- * Les listes imbriquées du corps (ingredients, etapes, ustensiles) ne sont pas encore traitées :
- * le contenu se gère par /ingredients/, /etapes/ et /ustensiles/ (voir rapport).
+ * Recette complète : la liste renvoie le résumé, le détail inclut ingrédients, étapes, ustensiles et tags.
+ * POST, PUT et PATCH reçoivent aussi les listes (une liste envoyée remplace l'ancienne) ; c'est la seule
+ * façon de modifier ingrédients, étapes et ustensiles (routes individuelles retirées le 2026-11-04).
  */
 @RestController
 @RequestMapping("/api/v1/recettes/")
 public class RecetteController extends CrudControllerSupport<Recette, Long, RecetteEcritureDto, RecetteModificationDto, RecetteLectureDto> {
+    private final RecetteService recettes;
     private final RecetteMapper recetteMapper;
 
     public RecetteController(RecetteService service, RecetteMapper mapper, EntityReferences references, PatchSupport patches) {
         super(service, mapper, references, patches);
+        this.recettes = service;
         this.recetteMapper = mapper;
     }
 
@@ -45,14 +48,22 @@ public class RecetteController extends CrudControllerSupport<Recette, Long, Rece
     public ResponseEntity<RecetteLectureDto> getById(@PathVariable Long id) { return read(id); }
 
     @PostMapping
-    public ResponseEntity<RecetteLectureDto> post(@Valid @RequestBody RecetteEcritureDto request) { return create(request); }
+    public ResponseEntity<RecetteLectureDto> post(@Valid @RequestBody RecetteEcritureDto request) {
+        var recette = recettes.createWith(() -> recetteMapper.toEntity(request, references), recetteMapper.toContenu(request));
+        return ResponseEntity.status(HttpStatus.CREATED).body(recetteMapper.toDto(recette));
+    }
 
     @PutMapping("{id}/")
-    public ResponseEntity<RecetteLectureDto> put(@PathVariable Long id, @Valid @RequestBody RecetteEcritureDto request) { return replace(id, request); }
+    public ResponseEntity<RecetteLectureDto> put(@PathVariable Long id, @Valid @RequestBody RecetteEcritureDto request) {
+        return ResponseEntity.ok(recetteMapper.toDto(recettes.updateWith(id, replaceChanges(request), recetteMapper.toContenu(request))));
+    }
 
     @PatchMapping(value = "{id}/", consumes = "application/json")
     @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(mediaType = "application/json", schema = @Schema(implementation = RecetteModificationDto.class)))
-    public ResponseEntity<RecetteLectureDto> patch(@PathVariable Long id, @RequestBody JsonNode request) { return modify(id, request, RecetteModificationDto.class); }
+    public ResponseEntity<RecetteLectureDto> patch(@PathVariable Long id, @RequestBody JsonNode request) {
+        var patch = patches.prepare(request, RecetteModificationDto.class);
+        return ResponseEntity.ok(recetteMapper.toDto(recettes.updateWith(id, patchChanges(patch), recetteMapper.toContenu(patch.values()))));
+    }
 
     @DeleteMapping("{id}/")
     public ResponseEntity<Void> delete(@PathVariable Long id) { return remove(id); }

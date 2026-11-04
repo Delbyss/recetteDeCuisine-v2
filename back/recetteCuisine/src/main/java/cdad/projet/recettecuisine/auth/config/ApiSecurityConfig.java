@@ -1,8 +1,8 @@
 package cdad.projet.recettecuisine.auth.config;
 
+import cdad.projet.recettecuisine.auth.access.AccessTokenFilter;
+import cdad.projet.recettecuisine.auth.access.AccessTokenService;
 import cdad.projet.recettecuisine.auth.identite.PersonneUserDetailsService;
-import cdad.projet.recettecuisine.auth.jwt.AuthJwtFilter;
-import cdad.projet.recettecuisine.auth.jwt.JwtUtils;
 
 import java.time.Clock;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -19,7 +19,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
-/** Spring Security + JWT Bearer, comme last-projet ; aucune session HTTP ni HTTP Basic. */
+/** Spring Security + jeton d'accès Bearer ; aucune session HTTP ni HTTP Basic. */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(AuthProperties.class)
 public class ApiSecurityConfig {
@@ -40,7 +40,7 @@ public class ApiSecurityConfig {
     public Clock authClock() { return Clock.systemUTC(); }
 
     @Bean
-    public SecurityFilterChain apiChain(HttpSecurity http, JwtUtils jwt, PersonneUserDetailsService users) throws Exception {
+    public SecurityFilterChain apiChain(HttpSecurity http, AccessTokenService accessTokens, PersonneUserDetailsService users) throws Exception {
         return http.csrf(config -> config.disable()) // Bearer explicite ; routes à cookie protégées par AuthOriginFilter.
                 .sessionManagement(config -> config.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .requestCache(config -> config.disable())
@@ -55,7 +55,7 @@ public class ApiSecurityConfig {
                 .logout(config -> config.disable())
                 // Instances internes à cette chaîne : pas d'enregistrement servlet en doublon par Boot.
                 .addFilterBefore(new AuthOriginFilter(), UsernamePasswordAuthenticationFilter.class)
-                .addFilterBefore(new AuthJwtFilter(jwt, users), UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(new AccessTokenFilter(accessTokens, users), UsernamePasswordAuthenticationFilter.class)
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint(SecurityErrorHandlers.unauthenticated())
                         .accessDeniedHandler(SecurityErrorHandlers.forbidden()))

@@ -7,6 +7,7 @@ import cdad.projet.recettecuisine.service.commons.Service;
 import cdad.projet.recettecuisine.service.commons.exceptions.BadRequestException;
 
 import java.util.Objects;
+import java.util.function.Consumer;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpStatus;
@@ -42,7 +43,7 @@ public abstract class CrudControllerSupport<E, PK, W, P, L> {
     }
 
     protected ResponseEntity<L> replace(PK id, W request) {
-        return ResponseEntity.ok(mapper.toDto(service.updateWith(id, entity -> mapper.replace(request, entity, references))));
+        return ResponseEntity.ok(mapper.toDto(service.updateWith(id, replaceChanges(request))));
     }
 
     protected ResponseEntity<L> modify(PK id, JsonNode request, Class<P> type) {
@@ -50,10 +51,20 @@ public abstract class CrudControllerSupport<E, PK, W, P, L> {
     }
 
     protected ResponseEntity<L> modify(PK id, PatchSupport.Prepared<P> request) {
-        return ResponseEntity.ok(mapper.toDto(service.updateWith(id, entity -> {
+        return ResponseEntity.ok(mapper.toDto(service.updateWith(id, patchChanges(request))));
+    }
+
+    /** PUT : tous les champs éditables du DTO recopiés dans l'entité chargée. */
+    protected Consumer<E> replaceChanges(W request) {
+        return entity -> mapper.replace(request, entity, references);
+    }
+
+    /** PATCH : le DTO courant reçoit les seules propriétés envoyées, puis est recopié dans l'entité chargée. */
+    protected Consumer<E> patchChanges(PatchSupport.Prepared<P> request) {
+        return entity -> {
             P current = mapper.toModificationDto(entity);
             mapper.patch(patches.apply(request, current), entity, references);
-        })));
+        };
     }
 
     protected ResponseEntity<Void> remove(PK id) {

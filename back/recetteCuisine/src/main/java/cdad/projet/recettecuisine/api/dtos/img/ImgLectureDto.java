@@ -23,8 +23,9 @@ public class ImgLectureDto extends DtoBase {
 
     private RoleImage role;
 
+    /** Utilisée par une recette ou un profil : ne peut pas être supprimée tant que c'est le cas. */
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
-    private boolean publicAccessible;
+    private boolean utilisee;
 
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private TypeImage type;
@@ -32,10 +33,6 @@ public class ImgLectureDto extends DtoBase {
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     @CopieContraintes.Exclude
     private Instant dateCreation;
-
-    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
-    @CopieContraintes.Exclude
-    private boolean archive;
 }
 
 /*

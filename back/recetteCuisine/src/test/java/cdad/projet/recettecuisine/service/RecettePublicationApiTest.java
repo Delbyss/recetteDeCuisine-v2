@@ -10,7 +10,7 @@ import cdad.projet.recettecuisine.persistance.repositories.recette.EtapeReposito
 import cdad.projet.recettecuisine.persistance.repositories.ImgRepository;
 import cdad.projet.recettecuisine.persistance.repositories.recette.IngredientRepository;
 import cdad.projet.recettecuisine.service.recette.IngredientService;
-import cdad.projet.recettecuisine.auth.jwt.JwtUtils;
+import cdad.projet.recettecuisine.auth.access.AccessTokenService;
 import cdad.projet.recettecuisine.persistance.entities.Personne;
 import cdad.projet.recettecuisine.auth.identite.PersonnePrincipal;
 import cdad.projet.recettecuisine.persistance.repositories.PersonneRepository;
@@ -61,7 +61,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class RecettePublicationApiTest {
     private static final Path DIRECTORY = directory();
     @Autowired MockMvc mvc;
-    @Autowired JwtUtils jwt;
+    @Autowired AccessTokenService jwt;
     @Autowired PersonneRepository personnes;
     @Autowired RecetteRepository recettes;
     @Autowired ImgRepository images;

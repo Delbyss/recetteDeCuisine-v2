@@ -5,7 +5,7 @@ import cdad.projet.recettecuisine.auth.identite.PersonneUserDetailsService;
 
 import cdad.projet.recettecuisine.api.erreurs.ApiProblemResponses;
 import cdad.projet.recettecuisine.api.erreurs.GlobalExceptionHandler;
-import cdad.projet.recettecuisine.auth.jwt.JwtUtils;
+import cdad.projet.recettecuisine.auth.access.AccessTokenService;
 import cdad.projet.recettecuisine.persistance.repositories.PersonneRepository;
 
 import org.junit.jupiter.api.Test;
@@ -132,7 +132,7 @@ class ApiSecurityErrorsTest {
     @EnableMethodSecurity
     @Import({ApiSecurityConfig.class, ProbeController.class, GlobalExceptionHandler.class})
     static class Config {
-        @Bean JwtUtils jwt() { return org.mockito.Mockito.mock(JwtUtils.class); }
+        @Bean AccessTokenService jwt() { return org.mockito.Mockito.mock(AccessTokenService.class); }
         @Bean
         PersonneUserDetailsService users() {
             return new PersonneUserDetailsService(org.mockito.Mockito.mock(cdad.projet.recettecuisine.persistance.repositories.PersonneRepository.class));

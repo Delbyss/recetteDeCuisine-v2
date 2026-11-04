@@ -43,7 +43,5 @@ public class AvisController extends CrudControllerSupport<Avis, CompositeId2Long
         if (patch.has("recetteId")) requireSameId(patch.values().getRecetteId(), recetteId);
         return modify(key(personneId, recetteId), patch);
     }
-    @DeleteMapping("{personneId}/{recetteId}/")
-    public ResponseEntity<Void> delete(@PathVariable Long personneId, @PathVariable Long recetteId) { return remove(key(personneId, recetteId)); }
 
 }

@@ -1,6 +1,7 @@
 package cdad.projet.recettecuisine.api.dtos.recette;
 
 import cdad.projet.recettecuisine.api.dtos.commons.DtoBase;
+import cdad.projet.recettecuisine.api.dtos.recette.tag.TagLectureDto;
 import cdad.projet.recettecuisine.persistance.entities.recette.Recette;
 import cdad.projet.recettecuisine.persistance.enums.Categorie;
 import cdad.projet.recettecuisine.persistance.enums.EtatRecette;
@@ -53,6 +54,9 @@ public class RecetteLectureDto extends DtoBase {
     @CopieContraintes.Exclude
     private List<UstensileRecetteDto> ustensiles;
 
+    @CopieContraintes.Exclude
+    private List<TagLectureDto> tags;
+
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     @CopieContraintes.Exclude
     private Instant datePublication;
@@ -62,10 +66,9 @@ public class RecetteLectureDto extends DtoBase {
 /*
 ================ RAPPORT DE COPIE ================
 Source : cdad.projet.recettecuisine.persistance.entities.recette.Recette
-Compilation : 02/11/2026 17:12:45
+Compilation : 04/11/2026 14:34:59
 
 --- ATTRIBUTS SOURCE NON PRIS EN COMPTE PAR LA COPIE ---
-    List<RecetteTag> tags
     List<Avis> avis
     List<Consultation> consultations
 

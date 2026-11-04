@@ -193,7 +193,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return reply(HttpStatus.UNAUTHORIZED, UNAUTHENTICATED);
     }
 
-    /** Connecté mais pas propriétaire (ResourcePermissions). */
+    /** Connecté mais accès refusé (levé par Spring Security). */
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ProblemDetail> forbidden(AccessDeniedException error) {
         return reply(HttpStatus.FORBIDDEN, ACCESS_DENIED);
@@ -207,8 +207,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     /** Tout le reste : panne de mapper, SQL non prévue, ServiceException, bug. */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ProblemDetail> unexpected(Exception error) {
-        // Au commit, JPA peut envelopper un conflit de concurrence : ne reconnaître que ces familles précises.
+        // Au commit, JPA peut envelopper un conflit de concurrence ou une entité invalide (ex. tag créé
+        // depuis une recette) : ne reconnaître que ces familles précises.
         for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+            // cause != error : validation() renvoie ici une violation non emballée (valeur de retour), sans boucle.
+            if (cause != error && cause instanceof ConstraintViolationException violations) return validation(violations);
             if (cause instanceof OptimisticLockingFailureException || cause instanceof OptimisticLockException
                     || cause instanceof org.hibernate.StaleStateException) return optimistic(error);
             if (cause instanceof PessimisticLockingFailureException || cause instanceof PessimisticLockException
@@ -233,6 +236,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 case 404 -> "La ressource demandée est introuvable.";
                 case 405 -> "Cette méthode HTTP n'est pas autorisée pour cette ressource.";
                 case 406 -> "Le format de réponse demandé n'est pas disponible.";
+                case 413 -> "Le fichier envoyé est trop volumineux.";
                 case 415 -> "Le type de contenu envoyé n'est pas pris en charge.";
                 default -> "La requête ne peut pas être traitée.";
             };

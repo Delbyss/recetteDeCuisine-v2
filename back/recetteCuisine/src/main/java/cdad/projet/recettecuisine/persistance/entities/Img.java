@@ -34,14 +34,13 @@ public class Img extends BaseAbstractPersistable<Long> {
     @ToString.Include
     private RoleImage role;
 
-    /** Calcul SQL, jamais un booléen modifiable par le client ni un compteur à synchroniser.
-     * Seuls les profils et recettes PUBLIC rendent une image personnelle publique.
+    /**
+     * Utilisée par une recette ou un profil : calculée en SQL à la lecture, jamais à synchroniser.
+     * Une image utilisée ne peut pas être supprimée (ImgServiceImpl).
      */
-    @Formula("(role = 'STANDARD' or exists (select 1 from personnes p where p.img_id = id) or exists (select 1 from recettes r where r.img_id = id and r.etat = 'PUBLIC'))")
+    @Formula("(exists (select 1 from recettes r where r.img_id = id) or exists (select 1 from personnes p where p.img_id = id))")
     @Setter(AccessLevel.NONE)
-    private boolean publicAccessible;
-
-    public boolean isPublicAccessible() { return role == RoleImage.STANDARD || publicAccessible; }
+    private boolean utilisee;
 
     private static final int CLE_FICHIER_LENGTH = 40;
     @Size(max = CLE_FICHIER_LENGTH, message = "La clé du fichier ne doit pas dépasser " + CLE_FICHIER_LENGTH + " caractères.")
@@ -54,10 +53,6 @@ public class Img extends BaseAbstractPersistable<Long> {
 
     @ToString.Include
     private Instant dateCreation;
-
-    @Column(name = "archive", nullable = false)
-    @ToString.Include
-    private boolean archive;
 
     @AssertTrue(message = "Une image standard doit être système et une image personnelle doit avoir un propriétaire.")
     @Transient

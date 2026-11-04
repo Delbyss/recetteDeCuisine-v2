@@ -11,12 +11,13 @@ import java.security.SecureRandom;
 import java.time.Clock;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Modèle last-projet : hash SHA-256, famille, rotation et expiration glissante.
- * Le verrou du compte protège aussi les rotations concurrentes entre générations d'une famille.
+/** Refresh token (7 j par défaut) : seul son hash SHA-256 est en base ; une famille par login, rotation à chaque refresh.
+ * Le verrou du compte (lockOwner) protège aussi les rotations concurrentes entre générations d'une famille.
  */
 @Service
 public class RefreshTokenServiceImpl implements RefreshTokenService {
@@ -42,35 +43,49 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
         return issue(personne, UUID.randomUUID().toString());
     }
 
+    /** Échange l'ancien jeton (reçu en clair) contre un nouveau de la même famille. */
     @Override
-    @Transactional(noRollbackFor = RejectedRefreshToken.class)
+    @Transactional(noRollbackFor = RejectedRefreshToken.class) // un refus révoque la famille : ça doit être commité
     public IssuedToken rotate(String rawToken) {
         String hash = checkedHash(rawToken);
-        Long id = tokens.findPersonneIdByTokenHash(hash).orElseThrow(RejectedRefreshToken::new);
-        Personne personne = personnes.findForTokenUpdate(id).orElseThrow(RejectedRefreshToken::new);
-        // Charger le jeton APRÈS le verrou : pas de valeur revoked périmée dans le contexte JPA.
-        RefreshToken token = tokens.findByTokenHash(hash).orElseThrow(RejectedRefreshToken::new);
-        if (token.isRevoked() || !token.getExpiresAt().isAfter(clock.instant()) || personne.isArchive()) {
-            tokens.revokeAllByFamily(token.getFamily());
-            throw new RejectedRefreshToken(); // noRollbackFor : la révocation doit réellement être commitée.
+        Personne personne = lockOwner(hash).orElseThrow(RejectedRefreshToken::new);
+        RefreshToken token = tokens.findByTokenHash(hash).orElseThrow(RejectedRefreshToken::new); // lu après le verrou : à jour
+        if (!usable(token, personne)) {
+            tokens.revokeAllByFamily(token.getFamily()); // rejeu = vol possible : on coupe tout l'appareil
+            throw new RejectedRefreshToken();
         }
         token.setRevoked(true);
         tokens.save(token);
         return issue(personne, token.getFamily());
     }
 
+    /** Déconnexion : toujours silencieuse, même avec un cookie absent, bidon ou déjà révoqué. */
     @Override
     @Transactional
     public void revokeFamily(String rawToken) {
         if (rawToken == null || !rawToken.matches("[A-Za-z0-9_-]{43}")) return;
         String hash = checkedHash(rawToken);
-        tokens.findPersonneIdByTokenHash(hash).ifPresent(id -> {
-            if (personnes.findForTokenUpdate(id).isPresent()) {
-                tokens.findByTokenHash(hash).ifPresent(token -> tokens.revokeAllByFamily(token.getFamily()));
-            }
-        });
+        if (lockOwner(hash).isPresent()) {
+            tokens.findByTokenHash(hash).ifPresent(token -> tokens.revokeAllByFamily(token.getFamily()));
+        }
     }
 
+    /**
+     * Retrouve le propriétaire du jeton et verrouille sa ligne (SELECT ... FOR UPDATE) jusqu'à la fin de la
+     * transaction : une seule opération de jeton à la fois par personne, les autres attendent leur tour.
+     */
+    private Optional<Personne> lockOwner(String hash) {
+        return tokens.findPersonneIdByTokenHash(hash).flatMap(personnes::findForTokenUpdate);
+    }
+
+    /** Jeton jamais utilisé, pas expiré, compte actif. */
+    private boolean usable(RefreshToken token, Personne personne) {
+        return !token.isRevoked() && token.getExpiresAt().isAfter(clock.instant()) && !personne.isArchive();
+    }
+
+    /**
+     * Émet un nouveau jeton pour la personne et la famille spécifiées.
+     */
     private IssuedToken issue(Personne personne, String family) {
         byte[] bytes = new byte[32];
         random.nextBytes(bytes);

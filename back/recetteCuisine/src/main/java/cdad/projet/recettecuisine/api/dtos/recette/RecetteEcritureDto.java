@@ -59,17 +59,21 @@ public class RecetteEcritureDto extends DtoBase implements RecetteContenuDto {
     @NotNull(message = "Les ustensiles doivent être un tableau, éventuellement vide.")
     @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, description = "Omis : tableau vide en POST/PUT ; null refusé.")
     private List<@NotNull(message = "Un ustensile ne peut pas être nul.") UstensileRecetteDto> ustensiles = new ArrayList<>();
+
+    @CopieContraintes.Exclude
+    @NotNull(message = "Les tags doivent être un tableau, éventuellement vide.")
+    @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, description = "Noms des tags ; omis : tableau vide en POST/PUT ; null refusé. Tag absent créé.")
+    private List<@NotNull(message = "Un tag ne peut pas être nul.") String> tags = new ArrayList<>();
 }
 
 /*
 ================ RAPPORT DE COPIE ================
 Source : cdad.projet.recettecuisine.persistance.entities.recette.Recette
-Compilation : 02/11/2026 17:12:45
+Compilation : 04/11/2026 14:43:48
 
 --- ATTRIBUTS SOURCE NON PRIS EN COMPTE PAR LA COPIE ---
     Personne auteur
     Instant datePublication
-    List<RecetteTag> tags
     List<Avis> avis
     List<Consultation> consultations
 

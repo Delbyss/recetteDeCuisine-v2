@@ -57,17 +57,20 @@ public class RecetteModificationDto extends DtoBase implements RecetteContenuDto
     @CopieContraintes.Exclude
     @NotNull(message = "Les ustensiles doivent être un tableau, éventuellement vide.")
     private List<@NotNull(message = "Un ustensile ne peut pas être nul.") UstensileRecetteDto> ustensiles;
+
+    @CopieContraintes.Exclude
+    @NotNull(message = "Les tags doivent être un tableau, éventuellement vide.")
+    private List<@NotNull(message = "Un tag ne peut pas être nul.") String> tags;
 }
 
 /*
 ================ RAPPORT DE COPIE ================
 Source : cdad.projet.recettecuisine.persistance.entities.recette.Recette
-Compilation : 02/11/2026 17:12:45
+Compilation : 04/11/2026 14:43:48
 
 --- ATTRIBUTS SOURCE NON PRIS EN COMPTE PAR LA COPIE ---
     Personne auteur
     Instant datePublication
-    List<RecetteTag> tags
     List<Avis> avis
     List<Consultation> consultations
 

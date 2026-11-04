@@ -1,4 +1,4 @@
-package cdad.projet.recettecuisine.auth.jwt;
+package cdad.projet.recettecuisine.auth.access;
 
 import cdad.projet.recettecuisine.auth.config.AuthProperties;
 
@@ -13,18 +13,18 @@ import java.util.Date;
 import java.util.UUID;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
-/** Structure de last-projet : JWT signé court, indépendant du refresh opaque conservé en base. */
-@Component
-public class JwtUtils {
+/** JWT signé HS256 avec JWT_SECRET ; indépendant du refresh token, qui lui est conservé en base. */
+@Service
+public class AccessTokenServiceImpl implements AccessTokenService {
     private static final String ISSUER = "recette-cuisine";
     private final AuthProperties properties;
     private final Clock clock;
     private final SecretKey key;
     private final JwtParser parser;
 
-    public JwtUtils(AuthProperties properties, Clock clock) {
+    public AccessTokenServiceImpl(AuthProperties properties, Clock clock) {
         this.properties = properties;
         this.clock = clock;
         byte[] bytes;
@@ -40,8 +40,7 @@ public class JwtUtils {
                 .clock(() -> Date.from(clock.instant())).build();
     }
 
-    public record AccessToken(String value, Instant expiresAt) {}
-
+    @Override
     public AccessToken generateToken(Long personneId) {
         if (personneId == null || personneId <= 0) throw new IllegalArgumentException("Identifiant de compte invalide.");
         Instant now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
@@ -52,7 +51,7 @@ public class JwtUtils {
         return new AccessToken(token, expiration);
     }
 
-    /** Vérifie signature/algorithme/émetteur/expiration avant de lire l'identifiant stable. */
+    @Override
     public Long getPersonneId(String token) {
         var claims = parser.parseSignedClaims(token).getPayload();
         if (claims.getExpiration() == null || claims.getSubject() == null

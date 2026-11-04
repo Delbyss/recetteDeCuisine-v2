@@ -20,7 +20,8 @@ import cdad.projet.recettecuisine.service.img.ImgServiceImpl;
 import cdad.projet.recettecuisine.api.controllers.recette.IngredientController;
 import cdad.projet.recettecuisine.service.recette.IngredientServiceImpl;
 import cdad.projet.recettecuisine.api.config.JwtOpenApiConfiguration;
-import cdad.projet.recettecuisine.auth.jwt.JwtUtils;
+import cdad.projet.recettecuisine.auth.access.AccessTokenService;
+import cdad.projet.recettecuisine.auth.access.AccessTokenServiceImpl;
 import cdad.projet.recettecuisine.service.img.LocalImageStorage;
 import cdad.projet.recettecuisine.api.config.OpenApiConfiguration;
 import cdad.projet.recettecuisine.api.controllers.commons.PatchSupport;
@@ -86,7 +87,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ImageApiTest {
     private static final Path DIRECTORY = directory();
     @Autowired MockMvc mvc;
-    @Autowired JwtUtils jwt;
+    @Autowired AccessTokenService jwt;
     @Autowired PersonneRepository personnes;
     @Autowired ImgRepository images;
     @Autowired ImgService imageService;
@@ -336,7 +337,7 @@ class ImageApiTest {
     @EnableTransactionManagement
     @EnableJpaRepositories(basePackageClasses = ImgRepository.class)
     @ComponentScan(basePackageClasses = DtoMapperConfig.class)
-    @Import({ApiSecurityConfig.class, JwtUtils.class, PersonneUserDetailsService.class, CurrentPersonne.class, ResourcePermissions.class,
+    @Import({ApiSecurityConfig.class, AccessTokenServiceImpl.class, PersonneUserDetailsService.class, CurrentPersonne.class, ResourcePermissions.class,
             ImgController.class, PersonneController.class, RecetteController.class, GlobalExceptionHandler.class, PatchSupport.class,
             OpenApiConfiguration.class, JwtOpenApiConfiguration.class, ImgServiceImpl.class, PersonneServiceImpl.class,
              RecetteServiceImpl.class, RecetteContenuUpdater.class, RecettePublication.class, InscriptionServiceImpl.class,

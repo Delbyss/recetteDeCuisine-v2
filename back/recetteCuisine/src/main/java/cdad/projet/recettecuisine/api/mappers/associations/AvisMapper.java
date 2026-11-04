@@ -18,6 +18,8 @@ import java.lang.annotation.Target;
 @Mapper(config = DtoMapperConfig.class)
 public interface AvisMapper extends EntityDtoMapper<Avis, AvisEcritureDto, AvisModificationDto, AvisLectureDto> {
     @RelationsSortie
+    @Mapping(target = "auteurPseudo", source = "personne.pseudo")
+    @Mapping(target = "auteurImgId", source = "personne.img", qualifiedByName = "identifier")
     AvisLectureDto toDto(Avis entity);
 
     @RelationsSortie

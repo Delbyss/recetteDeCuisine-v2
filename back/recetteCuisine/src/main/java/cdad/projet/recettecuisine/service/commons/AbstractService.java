@@ -1,10 +1,11 @@
 package cdad.projet.recettecuisine.service.commons;
 
+import cdad.projet.recettecuisine.auth.identite.CurrentPersonne;
 import cdad.projet.recettecuisine.persistance.commons.BasePersistable;
 import cdad.projet.recettecuisine.persistance.commons.CompositeIdentifier;
 import cdad.projet.recettecuisine.persistance.repositories.commons.BaseRepository;
-import cdad.projet.recettecuisine.service.ResourcePermissions;
 import cdad.projet.recettecuisine.service.commons.exceptions.BadRequestException;
+import cdad.projet.recettecuisine.service.commons.exceptions.ForbiddenException;
 import cdad.projet.recettecuisine.service.commons.exceptions.NotFoundException;
 
 import java.io.Serializable;
@@ -17,19 +18,34 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Structure des archives : interface, classe mère, repository injecté au constructeur.
- * Les règles métier sont ajoutées par les services concrets ; pas de catch global.
+ * CRUD commun à tous les services, avec les droits d'accès :
+ * - lire : le service concret redéfinit findVisible/findAllVisible avec les requêtes de son repository ;
+ * - créer, modifier, supprimer : réservé au propriétaire (proprietaire), sinon 403 ; puis requireModifiable (ex. 409).
+ * Sans redéfinition, tout le monde lit et modifie tout.
+ * Les autres règles métier passent par les hooks prepare… des services concrets.
  * Validation des entités par JPA après les callbacks, pas avant les dates techniques.
  */
 public abstract class AbstractService<T extends BasePersistable<PK>, PK extends Serializable, R extends BaseRepository<T, PK>>
         implements Service<T, PK> {
     protected final R repository;
-    protected final ResourcePermissions permissions;
+    protected final CurrentPersonne currentPersonne;
 
-    protected AbstractService(R repository, ResourcePermissions permissions) {
+    protected AbstractService(R repository, CurrentPersonne currentPersonne) {
         this.repository = Objects.requireNonNull(repository, "repository");
-        this.permissions = Objects.requireNonNull(permissions, "permissions");
+        this.currentPersonne = Objects.requireNonNull(currentPersonne, "currentPersonne");
     }
+
+    /** Un élément visible par moi (null = visiteur non connecté). Par défaut : tout est visible. */
+    protected Optional<T> findVisible(PK id, Long moi) { return repository.findById(id); }
+
+    /** Les éléments visibles par moi, filtrés par la requête pour garder une pagination juste. Par défaut : tout. */
+    protected Page<T> findAllVisible(Long moi, Pageable pageable) { return repository.findAll(pageable); }
+
+    /** Seule personne autorisée à créer, modifier ou supprimer cet élément ; null = pas de règle (tout le monde). */
+    protected Long proprietaire(T entity) { return null; }
+
+    /** Refuse toute écriture sur un élément figé (ex. contenu d'une recette commentée), après le contrôle du propriétaire. */
+    protected void requireModifiable(T entity) { }
 
     /** Préparation locale (par exemple normalisation/unicité du mail), pas une revalidation du DTO. */
     protected void prepareSave(T entity) { }
@@ -39,16 +55,16 @@ public abstract class AbstractService<T extends BasePersistable<PK>, PK extends 
 
     protected void prepareDelete(T entity) { }
 
-    /** Contrôles propres à un POST strict, après préparation métier et avant insertion. */
+    /** Propre à un POST strict (ex. auteur = moi, doublon en 409), avant le contrôle du propriétaire. */
     protected void prepareCreate(T entity) { }
 
     @Override
     @Transactional
     public T create(T entity) {
         Objects.requireNonNull(entity, "entity");
-        permissions.checkCreate(entity);
-        prepareSave(entity);
         prepareCreate(entity);
+        requireEcriture(entity);
+        prepareSave(entity);
         return repository.save(entity);
     }
 
@@ -65,12 +81,11 @@ public abstract class AbstractService<T extends BasePersistable<PK>, PK extends 
     public T updateWith(PK id, Consumer<T> changes) {
         requireId(id);
         T entity = getById(id);
-        permissions.checkWrite(entity);
+        requireEcriture(entity);
         Consumer<T> validate = prepareUpdate(entity);
         Objects.requireNonNull(changes, "changes").accept(entity);
+        requireEcriture(entity); // encore permis après modification (ex. étape déplacée vers la recette d'un autre)
         validate.accept(entity);
-        permissions.checkWrite(entity);
-        permissions.checkReferences(entity);
         prepareSave(entity);
         return repository.save(entity);
     }
@@ -81,11 +96,10 @@ public abstract class AbstractService<T extends BasePersistable<PK>, PK extends 
         Objects.requireNonNull(entity, "entity");
         requireId(entity.getId());
         T current = getById(entity.getId());
-        permissions.checkWrite(current);
+        requireEcriture(current);
         Consumer<T> validate = prepareUpdate(current);
-        permissions.checkWrite(entity);
+        requireEcriture(entity);
         validate.accept(entity);
-        permissions.checkReferences(entity);
         prepareSave(entity);
         return repository.save(entity);
     }
@@ -94,7 +108,7 @@ public abstract class AbstractService<T extends BasePersistable<PK>, PK extends 
     @Transactional(readOnly = true)
     public Optional<T> findById(PK id) {
         requireId(id);
-        return repository.findById(id).map(entity -> { permissions.checkRead(entity); return entity; });
+        return findVisible(id, currentPersonne.optionalId());
     }
 
     @Override
@@ -106,14 +120,14 @@ public abstract class AbstractService<T extends BasePersistable<PK>, PK extends 
 
     @Override
     @Transactional(readOnly = true)
-    public Page<T> findAll(Pageable pageable) { return repository.findAll(pageable); }
+    public Page<T> findAll(Pageable pageable) { return findAllVisible(currentPersonne.optionalId(), pageable); }
 
     @Override
     @Transactional
     public void deleteById(PK id) {
         requireId(id);
-        T entity = repository.findById(id).orElseThrow(() -> new NotFoundException("La ressource demandée est introuvable (identifiant : " + id + ")."));
-        permissions.checkWrite(entity);
+        T entity = getById(id);
+        requireEcriture(entity);
         prepareDelete(entity);
         repository.delete(entity);
     }
@@ -140,6 +154,15 @@ public abstract class AbstractService<T extends BasePersistable<PK>, PK extends 
         if (id == null || id instanceof CompositeIdentifier composite && !composite.isComplete()) {
             throw new BadRequestException("L'identifiant complet est obligatoire.");
         }
+    }
+
+    /** Écriture permise : d'abord le propriétaire (403), puis l'élément modifiable (requireModifiable). */
+    private void requireEcriture(T entity) {
+        Long proprietaire = proprietaire(entity);
+        if (proprietaire != null && !proprietaire.equals(currentPersonne.id())) {
+            throw new ForbiddenException("Vous ne pouvez modifier que ce qui vous appartient.");
+        }
+        requireModifiable(entity);
     }
 
 }

@@ -3,7 +3,7 @@ package cdad.projet.recettecuisine.service;
 import cdad.projet.recettecuisine.persistance.entities.Img;
 import cdad.projet.recettecuisine.persistance.enums.RoleImage;
 import cdad.projet.recettecuisine.persistance.repositories.ImgRepository;
-import cdad.projet.recettecuisine.auth.jwt.JwtUtils;
+import cdad.projet.recettecuisine.auth.access.AccessTokenService;
 import cdad.projet.recettecuisine.persistance.entities.Personne;
 import cdad.projet.recettecuisine.persistance.repositories.PersonneRepository;
 
@@ -45,7 +45,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ApiConflictsTest {
     private static final Path DIRECTORY = directory();
     @Autowired MockMvc mvc;
-    @Autowired JwtUtils jwt;
+    @Autowired AccessTokenService jwt;
     @Autowired PersonneRepository personnes;
     @Autowired ImgRepository images;
     @Autowired PlatformTransactionManager transactions;

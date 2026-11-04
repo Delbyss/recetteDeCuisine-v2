@@ -30,17 +30,26 @@ public class AvisLectureDto extends DtoVersionnage {
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     @CopieContraintes.Exclude
     private Instant dateCommentaire;
+
+    /** Pseudo de l'auteur de l'avis : affichage de la liste sans un appel par avis. */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private String auteurPseudo;
+
+    /** Image de profil de l'auteur (null s'il n'en a pas) : le front charge /images/{id}/fichier/. */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private Long auteurImgId;
 }
 
 /*
 ================ RAPPORT DE COPIE ================
 Source : cdad.projet.recettecuisine.persistance.entities.associations.Avis
-Compilation : 02/11/2026 17:12:45
+Compilation : 04/11/2026 16:23:20
 
 --- ATTRIBUTS SOURCE NON PRIS EN COMPTE PAR LA COPIE ---
     CompositeId2Long id
 
 --- NOUVEAUX ATTRIBUTS DTO SANS CORRESPONDANCE SOURCE ---
-    (aucun)
+    String auteurPseudo
+    Long auteurImgId
 ============== FIN DU RAPPORT ===================
 */
