@@ -4,4 +4,4 @@
 Une ligne par note utile : `fichier — objectif — quand la lire`. Retirer de l'index (et supprimer) ce qui est obsolète.
 
 ## Notes utiles
-- [outils.md](notes/outils.md) — commandes du projet et délégation GPT — avant de compiler/tester/déléguer
+- [outils.md](notes/outils.md) — commandes de compilation/lancement et scénario HTTP — avant une vérification manuelle

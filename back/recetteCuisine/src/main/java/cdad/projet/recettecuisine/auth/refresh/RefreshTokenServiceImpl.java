@@ -38,8 +38,7 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
     @Override
     @Transactional
     public IssuedToken createToken(Long personneId) {
-        Personne personne = personnes.findForTokenUpdate(personneId).filter(p -> !p.isArchive())
-                .orElseThrow(RejectedRefreshToken::new);
+        Personne personne = personnes.findForTokenUpdate(personneId).orElseThrow(RejectedRefreshToken::new);
         return issue(personne, UUID.randomUUID().toString());
     }
 
@@ -50,7 +49,7 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
         String hash = checkedHash(rawToken);
         Personne personne = lockOwner(hash).orElseThrow(RejectedRefreshToken::new);
         RefreshToken token = tokens.findByTokenHash(hash).orElseThrow(RejectedRefreshToken::new); // lu après le verrou : à jour
-        if (!usable(token, personne)) {
+        if (!usable(token)) {
             tokens.revokeAllByFamily(token.getFamily()); // rejeu = vol possible : on coupe tout l'appareil
             throw new RejectedRefreshToken();
         }
@@ -78,9 +77,9 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
         return tokens.findPersonneIdByTokenHash(hash).flatMap(personnes::findForTokenUpdate);
     }
 
-    /** Jeton jamais utilisé, pas expiré, compte actif. */
-    private boolean usable(RefreshToken token, Personne personne) {
-        return !token.isRevoked() && token.getExpiresAt().isAfter(clock.instant()) && !personne.isArchive();
+    /** Jeton jamais utilisé, pas expiré. */
+    private boolean usable(RefreshToken token) {
+        return !token.isRevoked() && token.getExpiresAt().isAfter(clock.instant());
     }
 
     /**

@@ -1,7 +1,7 @@
 # Contrats API (API)
 
 Forme des opérations, des réponses et des collections.
-Les routes et champs détaillés restent dans docs/api.md ; visibilité et publication sont référencées dans leurs domaines.
+Swagger décrit les routes actuelles ; `docs/` provient de Old et peut être périmée. Visibilité et publication sont référencées dans leurs domaines.
 
 ### API-01 — Routes versionnées avec slash final
 - Statut : actif
@@ -56,28 +56,28 @@ Les routes et champs détaillés restent dans docs/api.md ; visibilité et publi
 - Écarté : Recette avec liens seuls, nouvelles collections recettes/{id}/ingredients et double URL individuelle imbriquée — pistes discutées, non retenues pour le besoin actuel.
 
 ### API-09 — Écriture groupée sans supprimer les routes individuelles
-- Statut : actif
+- Statut : remplacé par API-15
 - Source : 2026-10-21 (session [05-2026-10-20.md, l. 2183](/home/h-delaplace/.local/state/cerveau-recette/sessions/05-2026-10-20.md#L2183)) ; commit `c85104f` ; doc [docs/api.md#recette-complète-et-tableaux-déléments](../../docs/api.md#recette-complète-et-tableaux-déléments)
 - Choix : Accepter les enfants imbriqués dans POST/PUT/PATCH recette, dans une transaction, et conserver les routes individuelles existantes pour les éditions ciblées.
 - Pourquoi : L’utilisateur veut simplifier le front tout en permettant de gérer un élément seul si la recette lui appartient.
 - Code : `RecetteContenuUpdater` (`service`).
 
 ### API-10 — Tableaux fournis comme collections complètes
-- Statut : actif
+- Statut : remplacé par API-15
 - Source : 2026-10-21 (session [05-2026-10-20.md, l. 2157](/home/h-delaplace/.local/state/cerveau-recette/sessions/05-2026-10-20.md#L2157)) ; commit `c85104f` ; doc [docs/api.md#recette-complète-et-tableaux-déléments](../../docs/api.md#recette-complète-et-tableaux-déléments)
 - Choix : Dans un tableau fourni, ID absent crée, ID présent conserve et modifie, ancien ID omis supprime. Refuser IDs dupliqués/étrangers ; POST refuse les IDs existants. PATCH absent conserve, [] vide ; POST/PUT absent vaut vide ; null est refusé.
 - Pourquoi : L’utilisateur valide explicitement le remplacement complet avec contrôle des IDs ; le front n’a pas à synchroniser plusieurs écritures.
 - Revenir dessus si : Un ancien formulaire de brouillon peut encore écraser un ajout ; voir PUB-10.
 
 ### API-11 — Enfants imbriqués complets et ordre explicite des étapes
-- Statut : actif
+- Statut : remplacé par API-15
 - Source : commit `c85104f` ; doc [docs/api.md#recette-complète-et-tableaux-déléments](../../docs/api.md#recette-complète-et-tableaux-déléments)
 - Choix : Un objet de tableau est complet même en PATCH, avec validation imbriquée avant chargement. Les étapes sont ordonnées par ordre unique ; ingrédients/ustensiles par ID, sans ordre persisté de tableau. Les permutations conservent les IDs. Le document métier conserve des mentions d’ordre/unicité « proposés » ou « à valider » ; le contrat API plus récent les fixe.
 - Pourquoi : raison non documentée
 - Revenir dessus si : Les 1000 positions d’étapes sont occupées : un échange sans position libre donne 409 ; libérer une position.
 
 ### API-12 — Vues réelles et compteur agrégé non définis
-- Statut : à arbitrer
+- Statut : remplacé par API-16
 - Source : 2026-10-21 (session [05-2026-10-20.md, l. 1437](/home/h-delaplace/.local/state/cerveau-recette/sessions/05-2026-10-20.md#L1437)) ; commit `c85104f` ; doc [docs/authentification.md#qui-peut-faire-quoi-](../../docs/authentification.md#qui-peut-faire-quoi-) ; doc [docs/audit-api-securite-2026-10-21.md#f07--aucun-parcours-api-nenregistre-une-vraie-consultation](../../docs/audit-api-securite-2026-10-21.md#f07--aucun-parcours-api-nenregistre-une-vraie-consultation)
 - Choix : Souhait : un compteur public agrégé sans identité des lecteurs. Aucun compteur de visites ni enregistrement automatique sur GET n’est décidé. L’événement alimentant dateDerniereVue et le cas favori sans vue restent à définir.
 - Pourquoi : L’utilisateur veut connaître les vues et garder les lecteurs privés ; une dernière vue par couple ne compte pas les visites répétées.
@@ -95,3 +95,18 @@ Les routes et champs détaillés restent dans docs/api.md ; visibilité et publi
 - Choix : Utiliser Pageable (page/size/sort) et PagedModel. Appliquer les restrictions de visibilité en requête avant pagination et comptage, pour recettes, images et consultations. Les tris autorisés et un ordre stable global restent à définir.
 - Pourquoi : Ne pas exposer de totaux privés ni filtrer seulement après avoir paginé.
 
+
+### API-16 — Signal de vue après consultation et compteur daté
+- Statut : actif
+- Source : 2026-11-04 (discussion du jour) ; code non commité
+- Choix : Le front signale une vue par POST après environ cinq secondes ; le back déduplique par personne/recette et compte les consultations datées. Les visiteurs anonymes ne sont pas comptés.
+- Pourquoi : Le serveur seul ne sait pas si une page a été réellement consultée.
+- Code : `ConsultationServiceImpl`, `RecetteController`, `Recette.nombreVues`.
+
+### API-15 — Collections imbriquées remplacées intégralement
+- Statut : actif
+- Source : 2026-11-04 (discussion du jour, recette complète) ; commits `a80a39c`, `5fab064`
+- Choix : Chaque collection envoyée remplace l’ancienne ; les éléments sont recréés et les IDs reçus ignorés. Les routes individuelles Étape/Ingrédient/Ustensile et RecetteTag ont été retirées ; l’écriture passe par la recette complète. Après le premier avis, toute liste envoyée donne 409 même si elle est identique ; seules les valeurs scalaires identiques et le changement d’état sont acceptés.
+- Pourquoi : raison non documentée ; le flush après suppression est nécessaire avant réinsertion à cause de l’unicité de l’ordre des étapes.
+- Écarté : Fusion par ID — le précédent dispositif comptait 146 lignes et compliquait les échanges d’ordre.
+- Code : `RecetteServiceImpl`, `RecetteMapper`.

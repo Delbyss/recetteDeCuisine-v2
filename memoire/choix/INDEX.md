@@ -59,12 +59,14 @@ API-05 — Validation des champs présents avant chargement — actif
 API-06 — Pas de validation complète finale du PATCH — actif
 API-07 — Identité d’association imposée par le chemin — actif
 API-08 — Liste légère et détail complet de recette — actif
-API-09 — Écriture groupée sans supprimer les routes individuelles — actif
-API-10 — Tableaux fournis comme collections complètes — actif
-API-11 — Enfants imbriqués complets et ordre explicite des étapes — actif
-API-12 — Vues réelles et compteur agrégé non définis — à arbitrer
+API-09 — Écriture groupée sans supprimer les routes enfants — remplacé par API-15
+API-10 — Fusion des enfants selon ID — remplacé par API-15
+API-11 — Ancienne fusion/ordre stable des enfants — remplacé par API-15
+API-12 — Vues réelles et compteur agrégé non définis — remplacé par API-16
 API-13 — Minimum publiable non imposé au-delà du contrat courant — à arbitrer
 API-14 — Pagination commune et filtrage avant totaux — actif
+API-15 — Collections imbriquées remplacées intégralement — actif
+API-16 — Signal de vue après consultation et compteur daté — actif
 
 ## [Services et repositories (SVC)](services-repositories.md)
 
@@ -73,12 +75,14 @@ SVC-02 — Transactions de service, lecture readOnly — actif
 SVC-03 — Assemblage et mutation dans la transaction — actif
 SVC-04 — Pas de Valid anticipé sur le CRUD en entités — actif
 SVC-05 — Absence métier distincte d’une panne — actif
-SVC-06 — Permissions centralisées avant et après mutation — actif
-SVC-07 — Synchronisation des collections dans un composant métier — actif
-SVC-08 — Construire le détail DTO dans la transaction — actif
-SVC-09 — Tags globaux créés ou réutilisés, jamais renommés — actif
+SVC-06 — Ancien ResourcePermissions — remplacé par SVC-12
+SVC-07 — Ancien RecetteContenuUpdater — remplacé par API-15
+SVC-08 — Construire le détail DTO dans la transaction — à arbitrer
+SVC-09 — Ancien catalogue de tags — remplacé par SVC-13
 SVC-10 — Purge des tags orphelins différée — différé
-SVC-11 — Requêtes de contrôle sans flush d’état partiel — actif
+SVC-11 — Ancien mode de requête sans flush prématuré — remplacé par API-15
+SVC-12 — Droits de lecture en repository, écriture en service — actif
+SVC-13 — Tags normalisés et visibles selon les recettes — actif
 
 ## [Sécurité et authentification (SEC)](securite-auth.md)
 
@@ -96,40 +100,48 @@ SEC-11 — Routes à cookie protégées par JSON et origine — actif
 SEC-12 — Secret JWT obligatoire via environnement ou env local — actif
 SEC-13 — Basic étranger ignoré, Bearer invalide refusé — actif
 SEC-14 — Documentation publique GET, HEAD et YAML — actif
-SEC-15 — Profils et contenus publics, données personnelles privées — actif
-SEC-16 — Activité d’autrui refusée avant recherche — actif
+SEC-15 — Profils publics sans mail, contenus filtrés — actif
+SEC-16 — Ancienne règle de confidentialité par lecteur — remplacé par SEC-27
 SEC-17 — Auteur de recette imposé par le JWT — actif
 SEC-18 — Ancienne visibilité booléenne des recettes — remplacé par SEC-19
 SEC-19 — EtatRecette obligatoire, sans défaut backend — actif
-SEC-20 — Recette masquée en 404 avec message d’indisponibilité — actif
+SEC-20 — Recette masquée comme introuvable — actif
 SEC-21 — Swagger manuel pour le JWT, cookie refresh automatique — actif
-SEC-22 — Politique du compte archivé ou supprimé à préciser — à arbitrer
+SEC-22 — Suppression de compte complète hors périmètre TP — différé
 SEC-23 — Retrait de son activité après masquage à décider — à arbitrer
 SEC-24 — Anti-abus et opérations sensibles non arbitrés — à arbitrer
+SEC-25 — Refresh sérialisé par verrou SQL personne — actif
+SEC-26 — DELETE compte retiré du périmètre du TP — actif
+SEC-27 — Activités visibles selon recette et auteur — actif
 
 ## [Images (IMG)](images.md)
 
 IMG-01 — Ancienne image publique par personne 0 — remplacé par IMG-03
 IMG-02 — Ancien enum de visibilité PERSONNELLE/PUBLIQUE — remplacé par IMG-03
 IMG-03 — Rôle STANDARD ou PERSONNELLE distinct de l’accès — actif
-IMG-04 — publicAccessible calculé, jamais synchronisé manuellement — actif
+IMG-04 — publicAccessible et Formula visibilité — remplacé par IMG-25
 IMG-05 — Lecture et réutilisation d’image sont des droits différents — actif
 IMG-06 — Image STANDARD réelle par défaut à l’inscription — remplacé par IMG-21
 IMG-07 — Upload et stockage local pour le TP — actif
 IMG-08 — JPEG et PNG réels, SVG et GIF refusés — actif
 IMG-09 — Anonymisation dédiée annulée — abandonné
 IMG-10 — Limites réelles centralisées sur les fichiers — actif
-IMG-11 — Dossier privé, clés serveur et octets contrôlés — actif
-IMG-12 — isReferenced indépendant de publicAccessible — actif
+IMG-11 — Stockage privé et clés serveur ; cache privé une heure — actif
+IMG-12 — Ancien isReferenced distinct de publicAccessible — remplacé par IMG-25
 IMG-13 — Suppression propriétaire seulement et FK connues en 409 — actif
 IMG-14 — Compensation disque et nettoyage après commit — actif
 IMG-15 — tailleOctets retirée de la persistance et des DTO — actif
-IMG-16 — Bibliothèque générique et table ImageAccess — abandonné
+IMG-16 — Bibliothèque générique et table ImageAccess — remplacé par IMG-23
 IMG-17 — Purge d’images, trigger et tâche planifiée différés — différé
-IMG-18 — Immuabilité globale des fichiers image — abandonné
-IMG-19 — Date et archive de Img conservées, sens à préciser — à arbitrer
+IMG-18 — Immuabilité globale des fichiers image — remplacé par IMG-24
+IMG-19 — Ancienne archive de Img — remplacé par IMG-26
 IMG-20 — Largeur et hauteur retirées de Img (le front lit l’image) — actif
 IMG-21 — Image facultative pour Personne et Recette — actif
+IMG-22 — Cache privé des images une heure — actif
+IMG-23 — Galerie et réutilisation des images personnelles — actif
+IMG-24 — Pas de route de remplacement de fichier — actif
+IMG-25 — Visibilité et utilisation de l’image distinctes — actif
+IMG-26 — Date de création conservée, archive retirée — actif
 
 ## [Publication et concurrence (PUB)](publication-concurrence.md)
 
@@ -137,27 +149,29 @@ PUB-01 — Anciennes dates de création et modification de recette — remplacé
 PUB-02 — Avertissement par révision et historique complet — abandonné
 PUB-03 — Date de dernière republication abandonnée — remplacé par PUB-04
 PUB-04 — Une date de première publication, serveur et immuable — actif
-PUB-05 — Contenu figé après première publication, photo comprise — actif
+PUB-05 — Contenu figé après première publication — remplacé par PUB-13
 PUB-06 — Nouvelle recette pour une variante, copie côté client — actif
-PUB-07 — DELETE physique avant publication, archivage ensuite — actif
-PUB-08 — Photo publiée protégée aussi sur l’API image — actif
-PUB-09 — Gel centralisé en service et routes enfants couvertes — actif
+PUB-07 — DELETE physique avant publication, archivage ensuite — remplacé par PUB-13
+PUB-08 — Photo publiée protégée aussi sur l’API image — remplacé par IMG-24
+PUB-09 — Gel après publication — remplacé par PUB-13
 PUB-10 — Précondition client contre les anciens formulaires à décider — à arbitrer
-PUB-11 — Verrou pessimiste parent commun aux écritures — actif
+PUB-11 — Verrou pessimiste parent commun aux écritures — à arbitrer
 PUB-12 — Version technique distincte d’une révision métier — actif
+PUB-13 — Contenu figé au premier avis — actif
 
 ## [Erreurs (ERR)](erreurs.md)
 
 ERR-01 — ProblemDetail commun pour MVC et Security — actif
-ERR-02 — Exceptions métier publiques, erreurs techniques masquées — actif
-ERR-03 — Plusieurs chemins 400 conservés — actif
+ERR-02 — Ancienne hiérarchie d’exceptions métier — remplacé par ERR-11
+ERR-03 — Erreurs de saisie adaptées au type d’entrée — actif
 ERR-04 — Erreurs de champ sans valeurs rejetées ni traces — actif
 ERR-05 — Statuts et en-têtes MVC préservés — actif
 ERR-06 — Référence invalide distincte d’une panne de mapping — actif
-ERR-07 — Conflits connus en 409, lot non déclaré terminé — actif
-ERR-08 — POST des associations strict, sans upsert ni retry automatique — actif
+ERR-07 — Conflits connus 409, concurrence V2 à vérifier — actif
+ERR-08 — POST associations strict, sans upsert — actif
 ERR-09 — Contraintes SQL nommées seulement, pas d’analyse du message — actif
-ERR-10 — Security générique et sans challenge Basic — actif
+ERR-10 — Messages d’authentification génériques — actif
+ERR-11 — Gestionnaire réécrit, causes reconnues — actif
 
 ## [Outillage et conventions (OUT)](outillage.md)
 
@@ -187,6 +201,7 @@ OUT-23 — Copieur renommé copiecontraintes, doc courte + Javadoc — actif
 OUT-24 — Copieur aligné sur Bean Validation : propriété = attribut + getters — actif
 OUT-25 — Rangement cohérent des couches par domaine — actif
 OUT-26 — Tests ciblés quand utiles, jamais systématiques — actif
+OUT-27 — Scénario HTTP pour vérifier les contrats V2 — actif
 
 ## À ne pas reproposer
 
@@ -229,13 +244,13 @@ IMG-08 — Accepter SVG ou GIF, même renommés avec une extension autorisée.
 IMG-09 — Ajouter une anonymisation dédiée des images dans ce TP.
 IMG-12 — Utiliser publicAccessible comme preuve qu’une image est référencée ou supprimable.
 IMG-15 — Persister tailleOctets pour effectuer les contrôles de taille.
-IMG-16 — Créer Mes images, ImageAccess ou une table générique de références dans ce périmètre.
+
 IMG-17 — Ajouter maintenant une purge, un trigger ou une tâche planifiée de nettoyage des images.
-IMG-18 — Interdire globalement tout remplacement de fichier au-delà du gel des photos publiées.
+
 PUB-01 — Rétablir dateCreation/dateModification comme dates de recette.
 PUB-02 — Créer révisions de favoris, avertissements de modification ou historique complet sans nouveau besoin.
 PUB-03 — Actualiser datePublication à chaque restauration ou republication.
-PUB-05 — Autoriser une exception de changement de photo sur une recette déjà publiée.
+PUB-05 — Revenir au gel déclenché par première publication.
 PUB-06 — Ajouter une copie de recette gérée automatiquement par le backend.
 PUB-07 — Conditionner l’archivage à une vue tierce ou préserver un accès permanent par favori.
 ERR-02 — Remplacer toute exception métier par les seules exceptions Spring Security.

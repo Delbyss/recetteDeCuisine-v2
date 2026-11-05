@@ -18,8 +18,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Consultations visibles si leur recette est publique ou à moi. Seule la personne qui a consulté modifie la sienne
- * (favori). Supprimées avec leur recette (cascade JPA), pas depuis l'API.
+ * Consultations (vue et favori) : privées, chacun ne voit et ne modifie que les siennes ; les autres ne voient que
+ * le compteur nombreVues de la recette. Supprimées avec leur recette (cascade JPA), pas depuis l'API.
  */
 @Service
 public class ConsultationServiceImpl extends AbstractService<Consultation, CompositeId2Long, ConsultationRepository> implements ConsultationService {
@@ -55,20 +55,21 @@ public class ConsultationServiceImpl extends AbstractService<Consultation, Compo
     @Override
     @Transactional
     public Consultation enregistrerVue(Long recetteId) {
+        var recette = recettes.findVisible(recetteId, currentPersonne.id()) // même règle que GET /recettes/{id}/
+                .orElseThrow(() -> new NotFoundException("La recette demandée est introuvable."));
         var id = new CompositeId2Long();
         id.setCle1(currentPersonne.id());
         id.setCle2(recetteId);
         var existante = repository.findById(id);
-        if (existante.isPresent()) {
+        if (existante.isPresent()) { // déjà vue (ou mise en favori) : seule la date change, le compteur non
             existante.get().enregistrerVue();
             return existante.get();
         }
         var consultation = new Consultation();
         consultation.setId(id);
         consultation.setPersonne(currentPersonne.reference());
-        consultation.setRecette(recettes.findById(recetteId)
-                .orElseThrow(() -> new NotFoundException("La recette demandée est introuvable.")));
+        consultation.setRecette(recette);
         consultation.enregistrerVue();
-        return create(consultation);
+        return create(consultation); // règles du POST : pas sa propre recette (403)
     }
 }

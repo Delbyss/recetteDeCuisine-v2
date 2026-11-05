@@ -22,6 +22,18 @@ public class RecetteResumeDto extends DtoBase {
     private EtatRecette etat;
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private Instant datePublication;
+
+    /** Nombre de personnes différentes qui ont regardé la recette. */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private long nombreVues;
+
+    /** Nombre d'avis reçus. */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private long nombreAvis;
+
+    /** Moyenne des étoiles (une décimale), null sans avis. */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private Double noteMoyenne;
     private Integer portions;
     @CopieContraintes.Include(sourceField = "auteur", only = {NotNull.class})
     private Long auteurId;
@@ -32,7 +44,7 @@ public class RecetteResumeDto extends DtoBase {
 /*
 ================ RAPPORT DE COPIE ================
 Source : cdad.projet.recettecuisine.persistance.entities.recette.Recette
-Compilation : 02/11/2026 17:12:45
+Compilation : 05/11/2026 13:40:14
 
 --- ATTRIBUTS SOURCE NON PRIS EN COMPTE PAR LA COPIE ---
     Integer preparationMinutes
@@ -45,6 +57,7 @@ Compilation : 02/11/2026 17:12:45
     List<RecetteTag> tags
     List<Avis> avis
     List<Consultation> consultations
+    List<Commentaire> commentaires
 
 --- NOUVEAUX ATTRIBUTS DTO SANS CORRESPONDANCE SOURCE ---
     (aucun)

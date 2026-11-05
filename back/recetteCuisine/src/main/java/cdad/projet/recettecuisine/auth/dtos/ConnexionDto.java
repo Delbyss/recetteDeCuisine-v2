@@ -23,14 +23,13 @@ public class ConnexionDto {
 /*
 ================ RAPPORT DE COPIE ================
 Source : cdad.projet.recettecuisine.persistance.entities.Personne
-Compilation : 02/11/2026 17:12:45
+Compilation : 05/11/2026 13:40:14
 
 --- ATTRIBUTS SOURCE NON PRIS EN COMPTE PAR LA COPIE ---
     Long id
     Long version
     String pseudo
     Img img
-    boolean archive
     List<Recette> recettes
     List<Img> images
     List<Avis> avis

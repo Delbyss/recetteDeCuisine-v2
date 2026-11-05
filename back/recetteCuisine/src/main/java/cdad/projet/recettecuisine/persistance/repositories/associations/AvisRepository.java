@@ -14,6 +14,9 @@ import org.springframework.data.repository.query.Param;
 public interface AvisRepository extends BaseRepository<Avis, CompositeId2Long> {
     boolean existsByRecetteId(Long recetteId);
 
+    /** Les avis d'une recette ; sa visibilité est vérifiée avant par le service. */
+    Page<Avis> findByRecetteId(Long recetteId, Pageable pageable);
+
     /** Visible si sa recette est publique ou à moi. */
     @Query("select a from Avis a join a.recette r where a.personne.id = :personneId and r.id = :recetteId"
             + " and " + RecetteRepository.VISIBLE)

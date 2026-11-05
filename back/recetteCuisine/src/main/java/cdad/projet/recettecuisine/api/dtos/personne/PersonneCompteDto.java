@@ -23,11 +23,10 @@ public class PersonneCompteDto extends DtoBase {
 /*
 ================ RAPPORT DE COPIE ================
 Source : cdad.projet.recettecuisine.persistance.entities.Personne
-Compilation : 02/11/2026 17:12:45
+Compilation : 05/11/2026 13:40:14
 
 --- ATTRIBUTS SOURCE NON PRIS EN COMPTE PAR LA COPIE ---
     String motDePasse
-    boolean archive
     List<Recette> recettes
     List<Img> images
     List<Avis> avis

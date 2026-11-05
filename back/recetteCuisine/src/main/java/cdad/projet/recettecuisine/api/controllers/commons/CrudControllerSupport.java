@@ -6,9 +6,15 @@ import cdad.projet.recettecuisine.persistance.commons.CompositeId2Long;
 import cdad.projet.recettecuisine.service.commons.Service;
 import cdad.projet.recettecuisine.service.commons.exceptions.BadRequestException;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+import java.util.Collection;
 import java.util.Objects;
 import java.util.function.Consumer;
+import org.springframework.core.GenericTypeResolver;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -20,6 +26,9 @@ public abstract class CrudControllerSupport<E, PK, W, P, L> {
     protected final EntityDtoMapper<E, W, P, L> mapper;
     protected final EntityReferences references;
     protected final PatchSupport patches;
+    /** Classes réelles de E et L, lues dans la déclaration du contrôleur concret (pour le tri). */
+    private final Class<?> entite;
+    private final Class<?> lecture;
 
     protected CrudControllerSupport(Service<E, PK> service, EntityDtoMapper<E, W, P, L> mapper,
             EntityReferences references, PatchSupport patches) {
@@ -27,10 +36,50 @@ public abstract class CrudControllerSupport<E, PK, W, P, L> {
         this.mapper = mapper;
         this.references = references;
         this.patches = patches;
+        Class<?>[] types = Objects.requireNonNull(GenericTypeResolver.resolveTypeArguments(getClass(), CrudControllerSupport.class));
+        this.entite = types[0];
+        this.lecture = types[4];
     }
 
     protected ResponseEntity<PagedModel<L>> list(Pageable pageable) {
-        return ResponseEntity.ok(new PagedModel<>(service.findAll(pageable).map(mapper::toDto)));
+        return ResponseEntity.ok(new PagedModel<>(service.findAll(triable(pageable, lecture)).map(mapper::toDto)));
+    }
+
+    /** Tri permis sur les champs du DTO renvoyé par cette route (voir triSurDto). */
+    protected Pageable triable(Pageable pageable, Class<?> dto) {
+        return triSurDto(pageable, dto, entite);
+    }
+
+    /**
+     * On ne trie que sur ce que le client voit : un champ simple du DTO renvoyé, qui existe aussi dans l'entité
+     * (« auteurId » trie sur « auteur.id »). Spring accepte sinon n'importe quel champ de l'entité, même caché
+     * (mot de passe, mail) : l'ordre des résultats suffirait à le deviner. Tout autre tri : 400.
+     */
+    public static Pageable triSurDto(Pageable pageable, Class<?> dto, Class<?> entite) {
+        if (pageable.getSort().isUnsorted()) return pageable;
+        Sort tri = Sort.by(pageable.getSort().stream()
+                .map(ordre -> ordre.withProperty(champTriable(ordre.getProperty(), dto, entite))).toList());
+        return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), tri);
+    }
+
+    private static String champTriable(String nom, Class<?> dto, Class<?> entite) {
+        Field champ = champ(dto, nom);
+        if (champ != null && !Collection.class.isAssignableFrom(champ.getType())) {
+            if (champ(entite, nom) != null) return nom;
+            String relation = nom.endsWith("Id") ? nom.substring(0, nom.length() - 2) : null;
+            if (relation != null && champ(entite, relation) != null) return relation + ".id";
+        }
+        throw new BadRequestException("Tri impossible sur « " + nom + " » : seuls les champs simples de la réponse sont triables.");
+    }
+
+    /** Le champ d'instance de ce nom, dans la classe ou ses parents ; null s'il n'existe pas. */
+    private static Field champ(Class<?> type, String nom) {
+        for (Class<?> classe = type; classe != null && classe != Object.class; classe = classe.getSuperclass()) {
+            for (Field champ : classe.getDeclaredFields()) {
+                if (champ.getName().equals(nom) && !Modifier.isStatic(champ.getModifiers())) return champ;
+            }
+        }
+        return null;
     }
 
     protected ResponseEntity<L> read(PK id) {

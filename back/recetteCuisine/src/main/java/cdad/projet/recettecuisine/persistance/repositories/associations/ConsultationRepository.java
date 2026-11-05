@@ -12,11 +12,11 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface ConsultationRepository extends BaseRepository<Consultation, CompositeId2Long> {
-    /** Visible si sa recette est publique ou à moi. */
+    /** Seulement les miennes (vues et favoris sont privés), sur une recette encore visible. */
     @Query("select c from Consultation c join c.recette r where c.personne.id = :personneId and r.id = :recetteId"
-            + " and " + RecetteRepository.VISIBLE)
+            + " and c.personne.id = :moi and " + RecetteRepository.VISIBLE)
     Optional<Consultation> findVisible(@Param("personneId") Long personneId, @Param("recetteId") Long recetteId, @Param("moi") Long moi);
 
-    @Query("select c from Consultation c join c.recette r where " + RecetteRepository.VISIBLE)
+    @Query("select c from Consultation c join c.recette r where c.personne.id = :moi and " + RecetteRepository.VISIBLE)
     Page<Consultation> findAllVisible(@Param("moi") Long moi, Pageable pageable);
 }

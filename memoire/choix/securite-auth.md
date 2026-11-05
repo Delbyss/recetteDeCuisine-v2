@@ -96,18 +96,18 @@ Les stratégies précédentes restent identifiées comme remplacées, sans trans
 - Choix : Autoriser les accès publics à Swagger et aux documents OpenAPI JSON/YAML, avec HEAD sur la documentation. Ne pas en déduire la même politique HEAD pour toutes les routes métier.
 - Pourquoi : Corriger l’accès documentaire bloqué et couvrir les formats/verbres oubliés.
 
-### SEC-15 — Profils et contenus publics, données personnelles privées
+### SEC-15 — Profils publics sans mail, contenus filtrés
 - Statut : actif
-- Source : 2026-10-21 (session [05-2026-10-20.md, l. 1437](/home/h-delaplace/.local/state/cerveau-recette/sessions/05-2026-10-20.md#L1437)) ; commit `c85104f` ; doc [docs/authentification.md#qui-peut-faire-quoi-](../../docs/authentification.md#qui-peut-faire-quoi-)
-- Choix : Exposer les profils sans mail ; réserver le compte privé à auth/me. Historiques, favoris et identité des lecteurs restent privés, y compris vis-à-vis de l’auteur de la recette.
-- Pourquoi : L’utilisateur veut des contenus/profils publics sans rendre publiques les données personnelles et l’activité.
-- Écarté : Tous les GET publics sans distinction — proposition initiale affinée pour préserver mails et activité.
+- Source : 2026-11-04 (discussion du jour, module droits/profils) ; commit `a80a39c`
+- Choix : Exposer les profils sans mail ; réserver le compte privé à `/auth/me/`. Les consultations suivent la visibilité de leur recette ; elles ne sont pas rendues publiques par identité de lecteur.
+- Pourquoi : raison non documentée pour le contrat actuel du profil public.
+- Écarté : Exposer le mail dans les profils — le contrat le réserve au compte authentifié.
 
-### SEC-16 — Activité d’autrui refusée avant recherche
-- Statut : actif
+### SEC-16 — Ancienne confidentialité de l’activité par lecteur
+- Statut : remplacé par SEC-27
 - Source : 2026-10-21 (session [05-2026-10-20.md, l. 1466](/home/h-delaplace/.local/state/cerveau-recette/sessions/05-2026-10-20.md#L1466)) ; commit `c85104f` ; doc [docs/authentification.md#qui-peut-faire-quoi-](../../docs/authentification.md#qui-peut-faire-quoi-)
-- Choix : Limiter listes/totaux de consultations au compte courant et refuser une clé d’autrui en 403 avant recherche, qu’elle existe ou non. Le count n’est pas public.
-- Pourquoi : Ne pas révéler un lecteur ou un favori par la différence entre 403 et 404.
+- Choix : Ancienne règle : consultations privées selon le lecteur et contrôle 403 avant recherche ; remplacée le 04/11 par la visibilité liée à la recette.
+- Pourquoi : Ne pas révéler un lecteur ou un favori par la différence entre 403 et 404 dans l’ancien contrat.
 
 ### SEC-17 — Auteur de recette imposé par le JWT
 - Statut : actif
@@ -128,11 +128,11 @@ Les stratégies précédentes restent identifiées comme remplacées, sans trans
 - Pourquoi : L’utilisateur veut que le front choisisse le défaut et que le backend impose seulement l’obligation.
 - Écarté : PRIVE choisi par défaut côté backend — explicitement refusé au profit du choix du front.
 
-### SEC-20 — Recette masquée en 404 avec message d’indisponibilité
+### SEC-20 — Recette masquée comme introuvable
 - Statut : actif
-- Source : 2026-10-21 (session [05-2026-10-20.md, l. 2032](/home/h-delaplace/.local/state/cerveau-recette/sessions/05-2026-10-20.md#L2032)) ; commit `c85104f` ; doc [docs/api.md#état-et-visibilité-des-recettes](../../docs/api.md#état-et-visibilité-des-recettes)
-- Choix : Filtrer recettes, enfants, liens de tags et avis par visibilité ; accès direct interdit en 404 avec message spécifique d’indisponibilité, sans distinguer privé et archivé.
-- Pourquoi : L’utilisateur veut un message comparable à une vidéo retirée ; le contrat accepte que ce message permette de déduire l’existence.
+- Source : 2026-11-04 (discussion du jour, droits) ; commit `a80a39c`
+- Choix : Filtrer recettes, enfants, liens de tags et avis par visibilité ; accès direct via `findVisible` renvoie une 404 ordinaire si la recette est privée ou archivée pour ce demandeur.
+- Pourquoi : raison non documentée.
 
 ### SEC-21 — Swagger manuel pour le JWT, cookie refresh automatique
 - Statut : actif
@@ -140,10 +140,10 @@ Les stratégies précédentes restent identifiées comme remplacées, sans trans
 - Choix : Se connecter puis renseigner Authorize avec le JWT ; après refresh, remplacer manuellement ce JWT. Le navigateur gère le cookie HttpOnly. Aucun front, localStorage ni renouvellement automatique Swagger ajouté.
 - Pourquoi : L’utilisateur veut pouvoir essayer depuis Swagger et confirme que la connexion fonctionne.
 
-### SEC-22 — Politique du compte archivé ou supprimé à préciser
-- Statut : à arbitrer
-- Source : 2026-10-22 (session [11-2026-10-22.md, l. 899](/home/h-delaplace/.local/state/cerveau-recette/sessions/11-2026-10-22.md#L899)) ; non commité ; doc [docs/audit-api-securite-2026-10-21.md#f05--les-suppressions-nont-pas-de-politique-complète](../../docs/audit-api-securite-2026-10-21.md#f05--les-suppressions-nont-pas-de-politique-complète)
-- Choix : Conserver le refus d’authentification d’un compte archivé/supprimé. La suppression avec dépendances, le retrait de son profil/contenu public et la restauration ne sont pas tranchés.
+### SEC-22 — Politique de suppression complète du compte hors périmètre
+- Statut : différé
+- Source : 2026-11-04 (discussion du jour) ; commit `5fab064` ; ancien constat F05 dans [l’audit sécurité](../../docs/audit-api-securite-2026-10-21.md#f05--les-suppressions-nont-pas-de-politique-complète)
+- Choix : Conserver le refus d’authentification d’un compte archivé/supprimé. La route DELETE de Personne est retirée (405) pour ce TP ; aucun workflow complet de suppression n’est implémenté.
 - Pourquoi : raison non documentée
 
 ### SEC-23 — Retrait de son activité après masquage à décider
@@ -158,3 +158,24 @@ Les stratégies précédentes restent identifiées comme remplacées, sans trans
 - Choix : Aucune décision d’ajout de quotas, limites de débit/concurrence ou plafonds des tableaux/corps JSON n’apparaît. Vérification de mail, changement/récupération de mot de passe et réauthentification au changement de mail ne sont pas des fonctionnalités annoncées ; les recommandations de l’audit restent à arbitrer.
 - Pourquoi : raison non documentée
 
+
+### SEC-25 — Sérialiser les opérations de refresh par personne
+- Statut : actif
+- Source : 2026-11-04 (discussion du jour) ; commit `a80a39c` ; scénario PostgreSQL décrit dans la discussion du jour : 200/401, puis nouveau jeton refusé
+- Choix : conserver le verrou SQL sur la ligne Personne et charger le refresh token après acquisition du verrou ; `AuthService` n’englobe pas ces opérations dans une transaction supplémentaire.
+- Pourquoi : avec deux refresh simultanés du même jeton, le second doit voir sa révocation. Le test concurrent sur PostgreSQL a confirmé le comportement.
+- Écarté : UPDATE atomique `consume` sans verrou — une révocation concurrente pourrait laisser survivre un nouveau jeton.
+- Code : `RefreshTokenServiceImpl`, `PersonneRepository`.
+
+### SEC-26 — Suppression de compte absente du TP
+- Statut : actif
+- Source : 2026-11-04 (discussion du jour) ; commit `5fab064`
+- Choix : retirer la route DELETE des personnes (405). La suppression complète des comptes est hors périmètre du TP.
+- Pourquoi : pas de suppression de compte nécessaire pour ce TP, selon l’utilisateur.
+
+### SEC-27 — Accès aux activités selon recette et auteur
+- Statut : actif
+- Source : 2026-11-04 (discussion du jour) ; commit `a80a39c`
+- Choix : Consultations et avis sont visibles selon l’accès à leur recette ; leur auteur seul peut modifier son avis/sa consultation. Une personne ne peut pas déposer d’avis ou de consultation sur sa propre recette. Les routes DELETE d’avis et de consultation sont absentes.
+- Pourquoi : raison non documentée.
+- Code : `AvisServiceImpl`, `ConsultationServiceImpl`, repositories d’associations.

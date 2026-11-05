@@ -34,31 +34,31 @@ Le document historique repositories-services contient encore des limites désorm
 - Choix : Refuser les IDs absents/incomplets avant repository ; recherche facultative en Optional, ressource requise absente en NotFoundException. Ne pas convertir toute panne de service/repository en absence.
 - Pourquoi : L’utilisateur demande 404 pour l’absence et un message public maîtrisé, distinct de la cause technique.
 
-### SVC-06 — Permissions centralisées avant et après mutation
-- Statut : actif
+### SVC-06 — Ancien service ResourcePermissions centralisé
+- Statut : remplacé par SVC-12
 - Source : 2026-10-21 (session [05-2026-10-20.md, l. 1437](/home/h-delaplace/.local/state/cerveau-recette/sessions/05-2026-10-20.md#L1437)) ; commit `c85104f` ; doc [docs/authentification.md#qui-peut-faire-quoi-](../../docs/authentification.md#qui-peut-faire-quoi-)
-- Choix : ResourcePermissions contrôle lecture, mutation avant/après et suppression via AbstractService. Couvrir les enfants et les références modifiées, sans revalidation Bean Validation générale.
+- Choix : Ancienne implémentation centralisait les droits dans ResourcePermissions et AbstractService. Elle a été supprimée le 04/11.
 - Pourquoi : Empêcher les contournements par changement d’auteur, de parent ou d’image ; partager les règles au lieu de les répéter.
 - Code : `ResourcePermissions` (`security`), `AbstractService` (`service.commons`).
 - Revenir dessus si : Le texte historique docs/repositories-services.md dit encore « droits à traiter », « sans JWT » et DTO communs ; les contrats API/auth plus récents le remplacent sur ces points.
 
-### SVC-07 — Synchronisation des collections dans un composant métier
-- Statut : actif
+### SVC-07 — Synchronisation des collections dans RecetteContenuUpdater
+- Statut : remplacé par API-15
 - Source : 2026-10-21 (session [05-2026-10-20.md, l. 2157](/home/h-delaplace/.local/state/cerveau-recette/sessions/05-2026-10-20.md#L2157)) ; commit `c85104f` ; doc [docs/dto-mappers.md#mapstruct](../../docs/dto-mappers.md#mapstruct) ; 2026-10-23 (session [12-2026-10-23.md, l. 3](/home/h-delaplace/.local/state/cerveau-recette/sessions/12-2026-10-23.md#L3)) (explication du code déjà commité)
-- Choix : RecetteContenuUpdater synchronise appartenance, suppressions et créations des enfants ; les mappers restent centrés sur les propriétés scalaires. Partager le traitement des IDs via ElementRecetteDto.
+- Choix : Ancien composant de synchronisation des éléments ; supprimé avec le choix de remplacement complet des collections décrit en API-15.
 - Pourquoi : Mutualiser la logique des trois types d’élément sans placer leur synchronisation dans chaque mapper.
 - Code : `RecetteContenuUpdater` (`service`), `ElementRecetteDto` (`dtos.recette`).
 
 ### SVC-08 — Construire le détail DTO dans la transaction
-- Statut : actif
-- Source : 2026-10-21 (session [05-2026-10-20.md, l. 2157](/home/h-delaplace/.local/state/cerveau-recette/sessions/05-2026-10-20.md#L2157)) ; commit `c85104f` ; doc [docs/api.md#recette-complète-et-tableaux-déléments](../../docs/api.md#recette-complète-et-tableaux-déléments)
-- Choix : Assembler les collections du détail recette dans la transaction ; la liste légère et le DTO de modification ne les parcourent pas.
+- Statut : à arbitrer
+- Source : 2026-11-04 (discussion du jour, open-in-view toujours à vérifier) ; ancien choix commit `c85104f` ; détail V2 non confirmé
+- Choix : Le détail et ses collections doivent être vérifiés avec open-in-view dans la V2 ; le chargement exact n’est pas confirmé par l’état mémoire actuel.
 - Pourquoi : Éviter de dépendre d’une session JPA ouverte pendant la sérialisation et de charger les collections pour une liste.
 
-### SVC-09 — Tags globaux créés ou réutilisés, jamais renommés
-- Statut : actif
+### SVC-09 — Ancien catalogue de tags public et sensible à la casse
+- Statut : remplacé par SVC-13
 - Source : 2026-10-21 (session [05-2026-10-20.md, l. 1443](/home/h-delaplace/.local/state/cerveau-recette/sessions/05-2026-10-20.md#L1443)) ; commit `c85104f` ; doc [docs/authentification.md#tags](../../docs/authentification.md#tags) ; doc [docs/audit-api-securite-2026-10-21.md#4-règles-métier-à-décider--pas-des-vulnérabilités-automatiquement](../../docs/audit-api-securite-2026-10-21.md#4-règles-métier-à-décider--pas-des-vulnérabilités-automatiquement)
-- Choix : POST réutilise le nom exact (200) ou crée (201) ; conserver casse et espaces significatifs. Retirer PUT/PATCH/DELETE globaux ; un auteur change ses liens de tags. Le catalogue de noms reste public même pour un tag créé pour une recette privée ; seul le lien suit la visibilité de la recette.
+- Choix : Ancien choix : nom exact et catalogue de tags public indépendamment des recettes. Il a été remplacé le 04/11 : le tag suit désormais la visibilité des recettes liées, et son nom est normalisé.
 - Pourquoi : Un tag partagé ne doit pas être renommé pour toutes les recettes lorsqu’un auteur veut changer le sien.
 - Écarté : Renommage ou suppression globale via le CRUD utilisateur — non retenus ; utiliser les liens recette.
 
@@ -68,10 +68,26 @@ Le document historique repositories-services contient encore des limites désorm
 - Choix : Laisser les tags inutilisés en base ; ne pas ajouter de purge automatique naïve.
 - Pourquoi : L’utilisateur l’accepte seulement si elle reste simple et sûre ; la concurrence avec création/réutilisation et nouveaux liens rend ce nettoyage non trivial.
 
-### SVC-11 — Requêtes de contrôle sans flush d’état partiel
-- Statut : actif
+### SVC-11 — Ancien mode de requête sans flush prématuré
+- Statut : remplacé par API-15
 - Source : 2026-10-23 (session [11-2026-10-22.md, l. 1336](/home/h-delaplace/.local/state/cerveau-recette/sessions/11-2026-10-22.md#L1336)) ; non commité ; doc [docs/erreurs-api.md#références-reçues-et-pannes-techniques](../../docs/erreurs-api.md#références-reçues-et-pannes-techniques)
-- Choix : Les vérifications de références et d’ordre utilisent un mode évitant le flush automatique avant les contrôles métier ; exclure l’étape elle-même dans une mise à jour. L’achèvement du lot conflits reste à vérifier.
-- Pourquoi : Une requête de contrôle ne doit pas enregistrer une entité partiellement modifiée avant les contrôles d’ordre, de droits et d’appartenance.
-- Revenir dessus si : La session 13 déclare la tâche conflits inachevée malgré les contrats annonçant sa validation ; voir ERR-07.
+- Choix : Ancien dispositif de contrôle avant mutation, non repris dans le code V2 ; le remplacement complet des listes et le flush d’effacement sont décrits en API-15.
+- Pourquoi : Éviter qu’une requête de contrôle enregistre un état partiel, raison de l’ancien mécanisme.
 
+
+
+### SVC-12 — Droits explicites dans les repositories et services
+- Statut : actif
+- Source : 2026-11-04 (discussion du jour, droits l. 110-145) ; commit `a80a39c`
+- Choix : Les repositories filtrent lecture et pagination par `findVisible`/`findAllVisible`, réutilisant `RecetteRepository.VISIBLE`. Le service vérifie le propriétaire avant et après mutation, dont l’ancien et le nouveau parent.
+- Pourquoi : Les requêtes gardent une pagination correcte et rendent la condition visible à la lecture ; le contrôle service centralise l’écriture.
+- Écarté : Criteria/Specifications jugés moins lisibles dans cette discussion ; `@Filter` ne couvre pas `findById` et cache la règle ; RLS trop lourde pour le TP ; `@PostFilter` filtre après pagination.
+- Code : `AbstractService`, repositories concernés, `RecetteRepository.VISIBLE`.
+
+### SVC-13 — Tags normalisés et visibles par leurs recettes
+- Statut : actif
+- Source : 2026-11-04 (discussion du jour, règles de tags l. 80-105) ; commit `a80a39c`
+- Choix : Normaliser les noms en première lettre majuscule et reste minuscule (`AAA` → `Aaa`), dédupliquer sans tenir compte de la casse, et autoriser lettres (accents français), chiffres et `_` avec au moins une lettre. Les résultats sont filtrés selon les recettes visibles ; un tag orphelin reste en base mais n’est pas listé. Pas de renommage global.
+- Pourquoi : Appliquer la demande de casse uniforme et les règles de caractères explicitement données par l’utilisateur, tout en limitant les tags visibles à ceux des recettes consultables.
+- Écarté : Espaces, ponctuation, tiret, `&`, et catalogue public de tags orphelins.
+- Code : `Tag`, `TagServiceImpl`, `TagRepository`, `RecetteRepository.VISIBLE`.

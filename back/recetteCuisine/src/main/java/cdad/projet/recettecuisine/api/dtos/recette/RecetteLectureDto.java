@@ -61,16 +61,29 @@ public class RecetteLectureDto extends DtoBase {
     @CopieContraintes.Exclude
     private Instant datePublication;
 
+    /** Nombre de personnes différentes qui ont regardé la recette. */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private long nombreVues;
+
+    /** Nombre d'avis reçus. */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private long nombreAvis;
+
+    /** Moyenne des étoiles (une décimale), null sans avis. */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private Double noteMoyenne;
+
 }
 
 /*
 ================ RAPPORT DE COPIE ================
 Source : cdad.projet.recettecuisine.persistance.entities.recette.Recette
-Compilation : 04/11/2026 14:34:59
+Compilation : 05/11/2026 13:40:14
 
 --- ATTRIBUTS SOURCE NON PRIS EN COMPTE PAR LA COPIE ---
     List<Avis> avis
     List<Consultation> consultations
+    List<Commentaire> commentaires
 
 --- NOUVEAUX ATTRIBUTS DTO SANS CORRESPONDANCE SOURCE ---
     (aucun)

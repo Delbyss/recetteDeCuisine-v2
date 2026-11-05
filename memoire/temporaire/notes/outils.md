@@ -1,8 +1,9 @@
-# Outils et commandes (2026-11-03)
+# Outils et commandes du projet (mis à jour 2026-11-04)
 
-- Compiler : `cd back/recetteCuisine && sh mvnw -q process-classes` (`compile` seul ne lance PAS la copie d'annotations ni la mise à jour des rapports DTO). Sans profil, les tests ne sont ni compilés ni exécutés ; les lancer quand utiles (`OUT-26`) : `sh mvnw test -Pcopieur` ou `-Pguide`. Les 39 tests copieur passent (03/11, après reprise). Le guide ne compile pas tant que les images/publication manquent : pour lancer le reste, ajouter temporairement des `<testExcludes>` au profil `guide` du pom (liste des 8 classes dans le rapport du 03/11), puis `git checkout -- back/recetteCuisine/pom.xml`. Un test exclu peut revenir s'il est référencé par un autre (ex. `ImageApiTest.Config`). Journaliser dans un `.log` et lire le résumé (`grep -E 'Tests run:|BUILD'`).
-- Lancer l'app : `docker compose up -d --wait` à la racine puis `sh mvnw spring-boot:run` ; `.env` avec `JWT_SECRET` (voir README). Claude n'a pas accès au socket Docker, mais PostgreSQL tourne souvent déjà (port 5432).
-- **Piège VS Code (prouvé le 03/11)** : l'extension Java réécrit `target/classes` avec des classes cassées (`java/lang/Error`, MapStruct sans `@Component`) → `spring-boot:run` échoue « bean PersonneMapper introuvable ». Contournement : `sh mvnw -q clean package -DskipTests`, copier le jar hors de `target/` et `java -jar` depuis `back/recetteCuisine` (pour `.env`).
-- Délégation GPT : `gpt-delegue [-w] [-C dir] [-e low|medium|high] "consigne"` → seule la réponse finale revient ; journal dans `/tmp/gpt-delegue/`. ~3–5 k tokens GPT pour une petite question. Toujours vérifier ses écritures (`git diff`).
-- Anciennes sessions OpenCode : `~/.local/share/opencode/opencode.db` (tables `session_v2`, `session_message` ; type user/assistant, texte dans `data` JSON). Sessions Claude : `~/.claude/projects/*/*.jsonl`.
-- Extraction des discussions d'un jour : `cerveau-extraire-jour [AAAA-MM-JJ] > fichier`.
+- Compiler les générations nécessaires : `cd back/recetteCuisine && sh mvnw -q process-classes` (`compile` seul ne lance pas la copie d’annotations ni la mise à jour des rapports DTO).
+- Tests : quand utiles selon OUT-26, lancer `sh mvnw test -Pcopieur` depuis `back/recetteCuisine`. Le profil copieur et ses tests sont conservés ; l’ancien profil `-Pguide` a été supprimé.
+- Scénario HTTP courant : `bash src/test/http/scenario.sh [port]` depuis `back/recetteCuisine` ; port par défaut 8080. Les images sont générées par `ImagesDeTest.java`. Résultat 125/125 rapporté le 04/11, non relancé pendant le rangement.
+- PostgreSQL : `docker compose up -d --wait` à la racine ; `.env` avec `JWT_SECRET` (voir README). Lancer l’application depuis `back/recetteCuisine` pour charger `.env`.
+- Piège VS Code : l’extension Java peut réécrire `target/classes`. Pour un lancement isolé, `sh mvnw -q clean package -DskipTests`, copier le JAR hors de `target/`, puis lancer `java -jar` depuis `back/recetteCuisine`.
+- Délégation : `gpt-delegue [-w] [-C dir] [-e low|medium|high] "consigne"`; journal dans `/tmp/gpt-delegue/`. Vérifier toute écriture dans `git diff`.
+- Discussions : Claude `~/.claude/projects/*/*.jsonl` ; OpenCode `~/.local/share/opencode/opencode.db`. Extraction du jour : `cerveau-extraire-jour [AAAA-MM-JJ] > fichier`.

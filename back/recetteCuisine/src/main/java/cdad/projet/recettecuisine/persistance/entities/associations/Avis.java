@@ -49,21 +49,24 @@ public class Avis extends BaseCompositePersistable<CompositeId2Long> {
     @ToString.Include
     private Integer etoiles;
 
-    private static final int COMMENTAIRE_MAX_LENGTH = 2000;
+    private static final int TEXTE_MAX_LENGTH = 2000;
 
-    @Size(max = COMMENTAIRE_MAX_LENGTH, message = "Le commentaire ne doit pas dépasser " + COMMENTAIRE_MAX_LENGTH + " caractères.")
-    @Column(name = "commentaire", length = COMMENTAIRE_MAX_LENGTH, nullable = true)
+    /** Avis écrit, facultatif : une note peut être donnée sans texte. */
+    @Size(max = TEXTE_MAX_LENGTH, message = "Le texte de l'avis ne doit pas dépasser " + TEXTE_MAX_LENGTH + " caractères.")
+    @Column(name = "texte", length = TEXTE_MAX_LENGTH, nullable = true)
     @ToString.Include
-    private String commentaire;
+    private String texte;
 
-    @NotNull(message = "La date du commentaire est obligatoire.")
-    @Column(name = "date_commentaire", nullable = false, updatable = false)
+    /** Date de création, puis de la dernière modification. */
+    @NotNull(message = "La date de l'avis est obligatoire.")
+    @Column(name = "date_avis", nullable = false)
     @Setter(AccessLevel.NONE)
     @ToString.Include
-    private Instant dateCommentaire;
+    private Instant dateAvis;
 
     @PrePersist
-    private void avantCreation() {
-        if (dateCommentaire == null) dateCommentaire = Instant.now();
+    @PreUpdate
+    private void dater() {
+        dateAvis = Instant.now();
     }
 }

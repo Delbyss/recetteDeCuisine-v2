@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import cdad.projet.recettecuisine.persistance.entities.associations.Avis;
+import cdad.projet.recettecuisine.persistance.entities.associations.Commentaire;
 import cdad.projet.recettecuisine.persistance.entities.associations.Consultation;
 import cdad.projet.recettecuisine.persistance.entities.associations.RecetteTag;
 import cdad.projet.recettecuisine.persistance.commons.BaseAbstractPersistable;
@@ -32,6 +33,8 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
+import org.hibernate.annotations.Formula;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -140,6 +143,25 @@ public class Recette extends BaseAbstractPersistable<Long> {
         @ToString.Include
         private EtatRecette etat;
 
+        /**
+         * Vues : nombre de personnes différentes qui ont vraiment regardé la recette (une consultation datée par
+         * personne, voir ConsultationService.enregistrerVue). Calcul SQL à la lecture, jamais à synchroniser ;
+         * une consultation sans date (simple favori) ne compte pas.
+         */
+        @Formula("(select count(*) from consultations c where c.recette_id = id and c.date_derniere_vue is not null)")
+        @Setter(AccessLevel.NONE)
+        private long nombreVues;
+
+        /** Nombre d'avis (notes) reçus ; calcul SQL à la lecture, comme nombreVues. */
+        @Formula("(select count(*) from avis a where a.recette_id = id)")
+        @Setter(AccessLevel.NONE)
+        private long nombreAvis;
+
+        /** Moyenne des étoiles, arrondie à une décimale ; null tant qu'il n'y a aucun avis. */
+        @Formula("(select round(avg(a.etoiles), 1) from avis a where a.recette_id = id)")
+        @Setter(AccessLevel.NONE)
+        private Double noteMoyenne;
+
         @OneToMany(mappedBy = "recette", cascade = CascadeType.ALL, orphanRemoval = true)
         @OrderBy("id ASC")
         private List<Ingredient> ingredients = new ArrayList<>();
@@ -160,4 +182,7 @@ public class Recette extends BaseAbstractPersistable<Long> {
 
         @OneToMany(mappedBy = "recette", cascade = CascadeType.REMOVE)
         private List<Consultation> consultations = new ArrayList<>();
+
+        @OneToMany(mappedBy = "recette", cascade = CascadeType.REMOVE)
+        private List<Commentaire> commentaires = new ArrayList<>();
 }

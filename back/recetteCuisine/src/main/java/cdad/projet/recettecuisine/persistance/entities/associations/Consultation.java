@@ -38,7 +38,7 @@ public class Consultation extends BaseCompositePersistable<CompositeId2Long> {
     @JoinColumn(name = "recette_id", nullable = false, foreignKey = @ForeignKey(name = "fk_consultations_recette"))
     private Recette recette;
 
-    /** Null permet un favori depuis une liste sans fabriquer une consultation. */
+    /** Null permet un favori depuis une liste, sans ajouter de vue +1 a la recette. */
     @Column(name = "date_derniere_vue", nullable = true)
     @ToString.Include
     private Instant dateDerniereVue;

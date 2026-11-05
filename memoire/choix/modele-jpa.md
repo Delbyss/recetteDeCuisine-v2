@@ -98,14 +98,14 @@ Les contrats de champs restent dans les documents cités ; les choix provisoires
 - Choix : Conserver une Consultation par personne/recette, avec dernière vue et booléen favori ; ne pas créer une table Favori séparée. Le favori ne constitue pas automatiquement une nouvelle vue.
 - Pourquoi : L’utilisateur corrige le modèle : la liaison représente d’abord la vue et peut aussi porter le favori ; la forme a été implémentée.
 - Code : `Consultation` (`models.associations`).
-- Revenir dessus si : Définir l’événement de vue, les visites répétées/anonymes et le favori sans consultation ; voir API-12.
+- Revenir dessus si : Définir le traitement des visiteurs anonymes ; voir API-16.
 
 ### MOD-14 — Un avis par personne et recette
 - Statut : actif
 - Source : 2026-10-13–14 (session [01-2026-10-12.md, l. 550](/home/h-delaplace/.local/state/cerveau-recette/sessions/01-2026-10-12.md#L550)) ; commit `ff6a631` ; doc [docs/modele-metier-recettes.md#avis--étoiles-et-commentaire](../../docs/modele-metier-recettes.md#avis--étoiles-et-commentaire)
 - Choix : Conserver une note et un commentaire dans un seul Avis identifié par le couple personne/recette, sans date supplémentaire inventée. Le document métier laisse encore « un seul avis/note » à confirmer, alors que la clé composée et le contrat de création stricte l’imposent.
 - Pourquoi : L’utilisateur demande un seul commentaire ; le couple comme PK impose une seule note associée.
-- Revenir dessus si : Les conditions d’édition de la date du commentaire doivent être tranchées ; l’auto-évaluation est actuellement permise mais l’audit la laisse à arbitrer.
+- Revenir dessus si : Les conditions d’édition de la date du commentaire doivent être tranchées ; l’auto-évaluation est désormais refusée par le service. Les autres conditions d’édition restent à vérifier.
 
 ### MOD-15 — Dates techniques en Instant, produites par le serveur
 - Statut : actif

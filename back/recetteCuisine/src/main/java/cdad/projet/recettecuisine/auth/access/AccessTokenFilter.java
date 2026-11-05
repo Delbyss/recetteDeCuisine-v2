@@ -49,7 +49,6 @@ public class AccessTokenFilter extends OncePerRequestFilter {
                     throw new BadCredentialsException("Jeton invalide.");
                 }
                 var principal = users.loadById(id);
-                if (!principal.isEnabled()) throw new BadCredentialsException("Compte inactif.");
                 principal.eraseCredentials();
                 var context = SecurityContextHolder.createEmptyContext();
                 context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(

@@ -7,7 +7,7 @@ import org.springframework.security.authentication.AuthenticationCredentialsNotF
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
-/** L'identité provient du JWT vérifié et du compte actif chargé par le filtre, jamais du JSON métier. */
+/** L'identité provient du JWT vérifié et du compte chargé par le filtre, jamais du JSON métier. */
 @Component
 public class CurrentPersonne {
     private final PersonneRepository personnes;
@@ -17,7 +17,7 @@ public class CurrentPersonne {
     public Long optionalId() {
         var auth = SecurityContextHolder.getContext().getAuthentication();
         return auth != null && auth.isAuthenticated() && auth.getPrincipal() instanceof PersonnePrincipal principal
-                && principal.isEnabled() ? principal.getId() : null;
+                ? principal.getId() : null;
     }
 
     public Long id() {

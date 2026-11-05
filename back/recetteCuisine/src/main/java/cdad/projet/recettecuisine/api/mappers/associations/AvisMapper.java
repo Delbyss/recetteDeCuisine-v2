@@ -22,14 +22,10 @@ public interface AvisMapper extends EntityDtoMapper<Avis, AvisEcritureDto, AvisM
     @Mapping(target = "auteurImgId", source = "personne.img", qualifiedByName = "identifier")
     AvisLectureDto toDto(Avis entity);
 
-    @RelationsSortie
     AvisModificationDto toModificationDto(Avis entity);
 
+    /** Seulement la note et son texte : AvisService.donner fixe l'auteur (moi) et la recette (chemin). */
     @BeanMapping(ignoreByDefault = true)
-    @Mapping(target = "id.cle1", source = "personneId")
-    @Mapping(target = "id.cle2", source = "recetteId")
-    @Mapping(target = "personne", source = "personneId", qualifiedByName = "reference")
-    @Mapping(target = "recette", source = "recetteId", qualifiedByName = "reference")
     @ChampsEditables
     Avis toEntity(AvisEcritureDto dto, @Context EntityReferences references);
 
@@ -51,6 +47,6 @@ public interface AvisMapper extends EntityDtoMapper<Avis, AvisEcritureDto, AvisM
     @Target(ElementType.METHOD)
     @Retention(RetentionPolicy.CLASS)
     @Mapping(target = "etoiles", source = "etoiles")
-    @Mapping(target = "commentaire", source = "commentaire")
+    @Mapping(target = "texte", source = "texte")
     @interface ChampsEditables {}
 }

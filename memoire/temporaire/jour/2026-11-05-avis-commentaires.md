@@ -1,0 +1,20 @@
+# 2026-11-05 — Avis, commentaires, consultations privées, tri, archive
+
+Décisions de l'utilisateur :
+- Avis = note (étoiles) + texte facultatif ; routes sous la recette (l'avis meurt avec elle) : `/recettes/{id}/avis/{personneId}/`. Modifiable ET supprimable par son auteur. Pas sur sa propre recette.
+- Commentaire = nouvelle classe, messages libres : plusieurs par personne, l'auteur de la recette peut commenter, datés, supprimables (le sien), jamais modifiables. Suppression = booléen `supprime` (le site affiche « commentaire supprimé » à sa place).
+- Supprimer une recette notée ou la passer en privé : permis (le gel empêche seulement de tricher en modifiant).
+- `archive` inutile (ancien soft delete) : retiré de partout (EtatRecette.ARCHIVE et Personne.archive).
+- Consultations : privées, chacun ne voit que les siennes.
+- Tri : seulement sur ce que le DTO renvoie (idée de l'utilisateur), automatique, pas de liste à maintenir.
+- Filtres/recherche : mis de côté (pas de recherche dans le texte, trop poussé pour le TP).
+
+Fait :
+- Avis : champ `commentaire` → `texte`, `dateCommentaire` → `dateAvis` (@PrePersist/@PreUpdate) ; DTO d'écriture sans personneId/recetteId ; `AvisService.donner(recetteId, avis)` et `findByRecette` (recette visible via RecetteService.getById, sinon 404).
+- Commentaire : entité (`texte` null seulement si supprimé, @AssertTrue), repository, service (`publier`, `supprimer`, deleteById = suppression douce), DTO lecture/écriture, mapper, contrôleur sans CrudControllerSupport (pas de modification).
+- Recette : `nombreAvis`, `noteMoyenne` (@Formula, arrondi 1 décimale, null sans avis), liste `commentaires` (cascade REMOVE).
+- Consultations : requêtes filtrées sur `c.personne.id = :moi`.
+- Tri : `CrudControllerSupport.triSurDto(pageable, dto, entite)` ; `list()` l'applique seul (classes lues par GenericTypeResolver) ; Recette (résumé), Avis, Commentaire, Img branchés à la main.
+- Scénario : 160 OK, 0 KO, aucune « Erreur inattendue ». Lancé dans un schéma PostgreSQL `scenario` à part (l'appli de l'utilisateur tournait sur 8080).
+
+Constat : sans paramètre de tri, `sort=inexistant` donnait 500 et `sort=auteur.motDePasse` 200 (fuite par l'ordre) ; corrigé (400).

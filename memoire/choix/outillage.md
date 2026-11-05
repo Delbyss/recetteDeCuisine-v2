@@ -157,14 +157,21 @@ Les tests se lancent quand ils sont utiles selon OUT-26 ; les anciens audits ne 
 
 ### OUT-25 — Rangement cohérent des couches par domaine
 - Statut : actif
-- Source : 2026-11-03 (session Claude, demandes de rangement) ; commit `63c1d89` (socle V2)
-- Choix : Rassembler l’authentification sous `auth/config/`, `auth/jwt/`, `auth/refresh/`, `auth/identite/` et `auth/dtos/`; placer les exceptions sous `service/commons/exceptions/`; organiser les mappers comme les couches voisines (`recette/`, `associations/`, `commons/`); retirer `persistance/models/` au profit de `persistance/entities/`, `enums/`, `commons/` et `repositories/`; uniformiser le nom des dossiers d’images en `img` (les classes de traitement gardent `Image…`); placer `GlobalSchema` sous `api/config/openapi/` près de son resolver; supprimer `DatabaseConnectionCheck` redondant avec la connexion Hibernate au démarrage.
+- Source : 2026-11-04 (discussion du jour, clarification de auth/) ; commits `63c1d89`, `a80a39c` ; rangement initial le 03/11
+- Choix : Rassembler l’authentification sous `auth/config/`, `auth/access/`, `auth/refresh/`, `auth/identite/` et `auth/dtos/`, avec `AuthService` et son implémentation à la racine de `auth/`; placer les exceptions sous `service/commons/exceptions/`; organiser les mappers comme les couches voisines (`recette/`, `associations/`, `commons/`); retirer `persistance/models/` au profit de `persistance/entities/`, `enums/`, `commons/` et `repositories/`; uniformiser le nom des dossiers d’images en `img` (les classes de traitement gardent `Image…`); placer `GlobalSchema` sous `api/config/openapi/` près de son resolver; supprimer `DatabaseConnectionCheck` redondant avec la connexion Hibernate au démarrage.
 - Pourquoi : Appliquer une structure lisible et cohérente par couche/domaine, demandée explicitement ; l’utilisateur a confirmé le retrait du contrôle de connexion et le déplacement de `GlobalSchema` dans `config/openapi`.
 - Écarté : Conserver `models/` comme niveau englobant ; laisser `GlobalSchema` et son resolver séparés ; conserver le contrôle SQL de démarrage qui répète une vérification déjà faite par Hibernate.
 
 ### OUT-26 — Tests ciblés quand utiles, jamais systématiques
 - Statut : actif
-- Source : 2026-11-03 (discussion Claude, demande utilisateur sur les tests-guides)
-- Choix : Ne pas lancer les tests à chaque changement ni automatiquement ; les exécuter lorsqu’une vérification est utile. Sans profil, Maven ne compile ni n’exécute les tests ; `-Pcopieur` cible le copieur et `-Pguide` les tests-guides repris de Old. Les tests-guide peuvent échouer pour rendre visibles les oublis de la V2.
+- Source : 2026-11-04 (discussion du jour, suppression du profil guide) ; demande utilisateur sur les tests le 03/11
+- Choix : Ne pas lancer les tests à chaque changement ni automatiquement ; les exécuter lorsqu’une vérification est utile. Le profil `copieur` reste ; les anciens tests guide et leur profil ont été retirés avec les tests Old incompatibles avec les contrats V2. Le scénario HTTP courant est `src/test/http/scenario.sh` (OUT-27).
 - Pourquoi : L’utilisateur demande que les tests ne partent pas seuls et qu’ils ne soient pas relancés systématiquement, tout en disant de les lancer « si besoin ».
 - Revenir dessus si : Les profils Maven ou l’intention de ces tests changent.
+
+### OUT-27 — Scénario HTTP comme vérification du backend V2
+- Statut : actif
+- Source : 2026-11-04 (discussion du jour, ménage/test l. 1490-1500) ; commit `5fab064`
+- Choix : Utiliser `back/recetteCuisine/src/test/http/scenario.sh` comme scénario portable des contrats HTTP. Le profil `copieur` et ses tests restent ; les tests guide et 24 tests repris de Old ont été retirés.
+- Pourquoi : Les tests hérités reposaient sur des contrats d’API et classes supprimés ; le scénario portable couvre les routes HTTP présentes dans la V2.
+- Code : `src/test/http/scenario.sh`, `ImagesDeTest.java`.

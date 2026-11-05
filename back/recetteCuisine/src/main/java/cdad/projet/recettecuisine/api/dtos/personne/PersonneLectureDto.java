@@ -5,7 +5,6 @@ import cdad.projet.recettecuisine.persistance.entities.Personne;
 import cdad.projet.recettecuisine.utils.copiecontraintes.CopieContraintes;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.NotNull;
-import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -19,10 +18,6 @@ public class PersonneLectureDto extends DtoBase {
     @Positive(message = "L'identifiant de l'image doit être positif.")
     @CopieContraintes.Include(sourceField = "img", only = {NotNull.class})
     private Long imgId;
-
-    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
-    @CopieContraintes.Exclude
-    private boolean archive;
 }
 
 /*

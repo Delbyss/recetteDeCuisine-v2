@@ -1,7 +1,9 @@
 package cdad.projet.recettecuisine.api.controllers;
 
+import cdad.projet.recettecuisine.api.controllers.commons.CrudControllerSupport;
 import cdad.projet.recettecuisine.api.dtos.img.ImgLectureDto;
 import cdad.projet.recettecuisine.api.mappers.ImgMapper;
+import cdad.projet.recettecuisine.persistance.entities.Img;
 import cdad.projet.recettecuisine.service.img.ImgService;
 
 import java.time.Duration;
@@ -33,7 +35,7 @@ public class ImgController {
     /** Ma galerie : mes images (utilisées ou non) et les images par défaut ; visiteur : images par défaut. */
     @GetMapping
     public ResponseEntity<PagedModel<ImgLectureDto>> getAll(@ParameterObject Pageable pageable) {
-        return ResponseEntity.ok(new PagedModel<>(images.findAll(pageable).map(mapper::toDto)));
+        return ResponseEntity.ok(new PagedModel<>(images.findAll(CrudControllerSupport.triSurDto(pageable, ImgLectureDto.class, Img.class)).map(mapper::toDto)));
     }
 
     @GetMapping("{id}/")

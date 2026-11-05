@@ -7,7 +7,7 @@ import cdad.projet.recettecuisine.service.commons.Service;
 public interface ConsultationService extends Service<Consultation, CompositeId2Long> {
     /**
      * La personne connectée voit la recette : crée sa consultation la première fois, sinon met à jour la date de vue.
-     * Mêmes règles que le POST (recette publique d'un autre). Au contrôleur de décider quand l'appeler.
+     * Recette visible pour moi (sinon 404) et pas la mienne (403). Appelée par POST /recettes/{id}/vue/.
      */
     Consultation enregistrerVue(Long recetteId);
 }

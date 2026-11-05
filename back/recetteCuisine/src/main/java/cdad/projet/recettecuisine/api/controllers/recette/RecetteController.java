@@ -9,6 +9,7 @@ import cdad.projet.recettecuisine.api.dtos.recette.RecetteResumeDto;
 import cdad.projet.recettecuisine.api.mappers.commons.EntityReferences;
 import cdad.projet.recettecuisine.api.mappers.recette.RecetteMapper;
 import cdad.projet.recettecuisine.persistance.entities.recette.Recette;
+import cdad.projet.recettecuisine.service.associations.ConsultationService;
 import cdad.projet.recettecuisine.service.recette.RecetteService;
 
 import io.swagger.v3.oas.annotations.media.Content;
@@ -32,16 +33,29 @@ import tools.jackson.databind.JsonNode;
 public class RecetteController extends CrudControllerSupport<Recette, Long, RecetteEcritureDto, RecetteModificationDto, RecetteLectureDto> {
     private final RecetteService recettes;
     private final RecetteMapper recetteMapper;
+    private final ConsultationService consultations;
 
-    public RecetteController(RecetteService service, RecetteMapper mapper, EntityReferences references, PatchSupport patches) {
+    public RecetteController(RecetteService service, RecetteMapper mapper, EntityReferences references, PatchSupport patches,
+            ConsultationService consultations) {
         super(service, mapper, references, patches);
         this.recettes = service;
         this.recetteMapper = mapper;
+        this.consultations = consultations;
+    }
+
+    /**
+     * Le front l'appelle quand la personne a vraiment regardé la recette (ex. 5 s sur la page) : le back ne voit
+     * pas combien de temps la page reste ouverte. Compte une fois par personne ; connecté, pas sa propre recette.
+     */
+    @PostMapping("{id}/vue/")
+    public ResponseEntity<Void> vue(@PathVariable Long id) {
+        consultations.enregistrerVue(id);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping
     public ResponseEntity<PagedModel<RecetteResumeDto>> getAll(@ParameterObject Pageable pageable) {
-        return ResponseEntity.ok(new PagedModel<>(service.findAll(pageable).map(recetteMapper::toResumeDto)));
+        return ResponseEntity.ok(new PagedModel<>(service.findAll(triable(pageable, RecetteResumeDto.class)).map(recetteMapper::toResumeDto)));
     }
 
     @GetMapping("{id}/")

@@ -9,20 +9,26 @@ import cdad.projet.recettecuisine.service.commons.AbstractService;
 import cdad.projet.recettecuisine.service.commons.exceptions.ForbiddenException;
 import cdad.projet.recettecuisine.service.commons.exceptions.KnownConflict;
 import cdad.projet.recettecuisine.service.commons.exceptions.NotFoundException;
+import cdad.projet.recettecuisine.service.recette.RecetteService;
 
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Avis visibles si leur recette est publique ou à moi. Seul l'auteur de l'avis le modifie (pas l'auteur de la recette).
- * Supprimés avec leur recette (cascade JPA), pas depuis l'API.
+ * Avis (une note de 1 à 5 avec un texte facultatif) : visibles si leur recette est publique ou à moi.
+ * Seul l'auteur de l'avis le modifie ou le supprime (pas l'auteur de la recette). Supprimés avec leur recette.
+ * Le premier avis fige le contenu de la recette (RecetteServiceImpl) ; le supprimer la rend de nouveau modifiable.
  */
 @Service
 public class AvisServiceImpl extends AbstractService<Avis, CompositeId2Long, AvisRepository> implements AvisService {
-    public AvisServiceImpl(AvisRepository repository, CurrentPersonne currentPersonne) {
+    private final RecetteService recettes;
+
+    public AvisServiceImpl(AvisRepository repository, CurrentPersonne currentPersonne, RecetteService recettes) {
         super(repository, currentPersonne);
+        this.recettes = recettes;
     }
 
     @Override
@@ -45,5 +51,22 @@ public class AvisServiceImpl extends AbstractService<Avis, CompositeId2Long, Avi
         }
         if (recette.getEtat() != EtatRecette.PUBLIC) throw new NotFoundException("La recette demandée est introuvable.");
         if (repository.existsById(avis.getId())) throw KnownConflict.REVIEW.exception();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<Avis> findByRecette(Long recetteId, Pageable pageable) {
+        recettes.getById(recetteId); // recette visible pour moi, sinon 404
+        return repository.findByRecetteId(recetteId, pageable);
+    }
+
+    @Override
+    @Transactional
+    public Avis donner(Long recetteId, Avis avis) {
+        avis.setRecette(recettes.getById(recetteId));
+        avis.setPersonne(currentPersonne.reference());
+        avis.getId().setCle1(currentPersonne.id());
+        avis.getId().setCle2(recetteId);
+        return create(avis);
     }
 }

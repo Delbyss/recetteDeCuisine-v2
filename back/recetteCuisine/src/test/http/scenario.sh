@@ -1,5 +1,5 @@
 #!/bin/bash
-# Scénario HTTP de l'API : droits d'accès, recette complète, gel, tags, avis, consultations, images.
+# Scénario HTTP de l'API : droits d'accès, recette complète, gel, tags, avis, commentaires, consultations, tri, images.
 # Prérequis : appli lancée (PostgreSQL démarré), curl, jq et java dans le PATH.
 # Usage (depuis n'importe où) : bash src/test/http/scenario.sh [port]   (port par défaut 8080)
 # Crée deux comptes neufs (A, B) à chaque lancement ; n'efface rien. Résumé final : « === N OK, M KO ».
@@ -48,34 +48,75 @@ req "visiteur ne voit pas le tag (recette privée)" 404 GET /tags/$TG/ ""
 req "A voit le tag" 200 GET /tags/$TG/ "$TA"
 req "A met le tag sur sa publique" 200 PATCH /recettes/$RPUB/ "$TA" "{\"tags\":[\"$TAG\"]}"
 req "visiteur voit le tag" 200 GET /tags/$TG/ ""
-echo "--- Avis"
-req "A avis sur sa recette" 403 POST /avis/ "$TA" "{\"personneId\":$IA,\"recetteId\":$RPUB,\"etoiles\":5,\"commentaire\":\"Moi\"}"
-req "B avis sur privée de A" 404 POST /avis/ "$TB" "{\"personneId\":$IB,\"recetteId\":$RPRIV,\"etoiles\":4,\"commentaire\":\"Bon\"}"
-req "B avis au nom de A" 403 POST /avis/ "$TB" "{\"personneId\":$IA,\"recetteId\":$RPUB,\"etoiles\":4,\"commentaire\":\"Bon\"}"
-req "B avis sur publique de A" 201 POST /avis/ "$TB" "{\"personneId\":$IB,\"recetteId\":$RPUB,\"etoiles\":4,\"commentaire\":\"Bon\"}"
-req "B second avis" 409 POST /avis/ "$TB" "{\"personneId\":$IB,\"recetteId\":$RPUB,\"etoiles\":4,\"commentaire\":\"Bon\"}"
-req "visiteur lit l'avis" 200 GET /avis/$IB/$RPUB/ ""
-req "A (auteur recette) modifie l'avis de B" 403 PATCH /avis/$IB/$RPUB/ "$TA" '{"commentaire":"Censuré"}'
-req "B modifie son avis" 200 PATCH /avis/$IB/$RPUB/ "$TB" '{"commentaire":"Très bon"}'
-echo "--- Recette commentée : contenu figé"
+echo "--- Avis (/recettes/{id}/avis/)"
+AV=/recettes/$RPUB/avis
+req "A avis sur sa recette" 403 POST $AV/ "$TA" '{"etoiles":5,"texte":"Moi"}'
+req "B avis sur privée de A" 404 POST /recettes/$RPRIV/avis/ "$TB" '{"etoiles":4,"texte":"Bon"}'
+req "visiteur donne un avis" 401 POST $AV/ "" '{"etoiles":4}'
+req "B avis 6 étoiles" 400 POST $AV/ "$TB" '{"etoiles":6}'
+req "B avis sur publique de A (sans texte)" 201 POST $AV/ "$TB" '{"etoiles":4}'; echo "    auteur=$(echo "$R" | jq .personneId) (attendu $IB) recette=$(echo "$R" | jq .recetteId) texte=$(echo "$R" | jq .texte)"
+D1=$(echo "$R" | jq -r .dateAvis)
+req "B second avis" 409 POST $AV/ "$TB" '{"etoiles":3}'
+req "visiteur lit l'avis" 200 GET $AV/$IB/ ""
+req "visiteur liste les avis de la recette" 200 GET $AV/ ""; echo "    $(echo "$R" | jq .page.totalElements) avis (attendu 1)"
+req "avis de B sous une autre recette" 404 GET /recettes/$RPRIV/avis/$IB/ "$TA"
+req "A (auteur recette) modifie l'avis de B" 403 PATCH $AV/$IB/ "$TA" '{"texte":"Censuré"}'
+req "B ajoute un texte à son avis" 200 PATCH $AV/$IB/ "$TB" '{"texte":"Très bon"}'; echo "    date mise à jour ? $([ "$(echo "$R" | jq -r .dateAvis)" != "$D1" ] && echo oui || echo non)"
+req "note dans la recette" 200 GET /recettes/$RPUB/ ""; echo "    noteMoyenne=$(echo "$R" | jq .noteMoyenne) nombreAvis=$(echo "$R" | jq .nombreAvis) (attendu 4 et 1)"
+req "ancienne route /avis/" 404 GET /avis/ ""
+echo "--- Recette notée : contenu figé"
 req "A change le titre" 409 PATCH /recettes/$RPUB/ "$TA" '{"titre":"Autre titre"}'
 req "A renvoie le même titre" 200 PATCH /recettes/$RPUB/ "$TA" '{"titre":"Recette modifiée"}'
 req "A passe en privée" 200 PATCH /recettes/$RPUB/ "$TA" '{"etat":"PRIVE"}'
 req "A repasse en publique" 200 PATCH /recettes/$RPUB/ "$TA" '{"etat":"PUBLIC"}'
 req "A remplace les étapes (PATCH)" 409 PATCH /recettes/$RPUB/ "$TA" '{"etapes":[{"ordre":1,"texte":"x"}]}'
-req "A change les tags (recette commentée)" 409 PATCH /recettes/$RPUB/ "$TA" '{"tags":[]}'
-req "A PUT complet sur recette commentée" 409 PUT /recettes/$RPUB/ "$TA" '{"titre":"Recette modifiée","categorie":"PLAT","etat":"PUBLIC","portions":4}'
-req "A change les étapes de sa privée (sans avis)" 200 PATCH /recettes/$RPRIV/ "$TA" '{"etapes":[{"ordre":1,"texte":"Couper"},{"ordre":2,"texte":"Cuire"}]}' 
-req "B supprime son avis (route retirée)" 405 DELETE /avis/$IB/$RPUB/ "$TB"
-echo "--- Consultations"
+req "A change les tags (recette notée)" 409 PATCH /recettes/$RPUB/ "$TA" '{"tags":[]}'
+req "A PUT complet sur recette notée" 409 PUT /recettes/$RPUB/ "$TA" '{"titre":"Recette modifiée","categorie":"PLAT","etat":"PUBLIC","portions":4}'
+req "A change les étapes de sa privée (sans avis)" 200 PATCH /recettes/$RPRIV/ "$TA" '{"etapes":[{"ordre":1,"texte":"Couper"},{"ordre":2,"texte":"Cuire"}]}'
+req "A supprime l'avis de B" 403 DELETE $AV/$IB/ "$TA"
+req "B supprime son avis" 204 DELETE $AV/$IB/ "$TB"
+req "plus d'avis : A change le titre" 200 PATCH /recettes/$RPUB/ "$TA" '{"titre":"Recette dégelée"}'
+req "note sans avis" 200 GET /recettes/$RPUB/ ""; echo "    noteMoyenne=$(echo "$R" | jq .noteMoyenne) nombreAvis=$(echo "$R" | jq .nombreAvis) (attendu null et 0)"
+req "B redonne un avis" 201 POST $AV/ "$TB" '{"etoiles":5,"texte":"Encore mieux"}'
+echo "--- Commentaires (/recettes/{id}/commentaires/)"
+CO=/recettes/$RPUB/commentaires
+req "A commente sa propre recette" 201 POST $CO/ "$TA" '{"texte":"Merci de vos retours"}'
+req "B commente" 201 POST $CO/ "$TB" '{"texte":"Premier"}'; CB=$(echo "$R" | jq -r .id)
+req "B commente encore" 201 POST $CO/ "$TB" '{"texte":"Second"}'
+req "commentaire vide" 400 POST $CO/ "$TB" '{"texte":"  "}'
+req "visiteur commente" 401 POST $CO/ "" '{"texte":"x"}'
+req "B commente la privée de A" 404 POST /recettes/$RPRIV/commentaires/ "$TB" '{"texte":"x"}'
+req "A commente sa privée (sans la figer)" 201 POST /recettes/$RPRIV/commentaires/ "$TA" '{"texte":"Note pour moi"}'
+req "A modifie sa privée commentée" 200 PATCH /recettes/$RPRIV/ "$TA" '{"titre":"Privée commentée"}'
+req "modifier un commentaire (pas de route)" 405 PATCH $CO/$CB/ "$TB" '{"texte":"Modifié"}'
+req "A supprime le commentaire de B" 403 DELETE $CO/$CB/ "$TA"
+req "B supprime via une autre recette" 404 DELETE /recettes/$RPRIV/commentaires/$CB/ "$TB"
+req "B supprime son commentaire" 204 DELETE $CO/$CB/ "$TB"
+req "visiteur lit la discussion" 200 GET $CO/ ""; echo "    $(echo "$R" | jq -c '[.content[] | {texte, supprime}]')"
+echo "--- Consultations (privées)"
 req "A consulte sa recette" 403 POST /consultations/ "$TA" "{\"personneId\":$IA,\"recetteId\":$RPUB,\"favori\":true}"
 req "B consulte publique de A" 201 POST /consultations/ "$TB" "{\"personneId\":$IB,\"recetteId\":$RPUB,\"favori\":true}"
-req "A lit la consultation de B sur sa recette" 200 GET /consultations/$IB/$RPUB/ "$TA"
-req "A modifie la consultation de B" 403 PATCH /consultations/$IB/$RPUB/ "$TA" '{"favori":false}'
+req "B lit sa consultation" 200 GET /consultations/$IB/$RPUB/ "$TB"
+req "A lit la consultation de B sur sa recette" 404 GET /consultations/$IB/$RPUB/ "$TA"
+req "liste A" 200 GET "/consultations/?size=1000" "$TA"; echo "    consultations de B vues par A : $(echo "$R" | jq "[.content[] | select(.personneId == $IB)] | length") (attendu 0)"
+req "A modifie la consultation de B" 404 PATCH /consultations/$IB/$RPUB/ "$TA" '{"favori":false}'
 req "suppression consultation (route retirée)" 405 DELETE /consultations/$IB/$RPUB/ "$TB"
-echo "--- Suppression recette publique par A (avis/consultation suivent)"
-req "A supprime sa publique" 204 DELETE /recettes/$RPUB/ "$TA"
-req "avis de B disparu" 404 GET /avis/$IB/$RPUB/ "$TB"
+echo "--- Suppression recette publique par A (avis, commentaires, consultations suivent)"
+req "A supprime sa publique (avec avis)" 204 DELETE /recettes/$RPUB/ "$TA"
+req "avis de B disparu" 404 GET $AV/$IB/ "$TB"
+req "commentaires disparus" 404 GET $CO/ "$TB"
+req "consultation de B disparue" 404 GET /consultations/$IB/$RPUB/ "$TB"
+echo "--- Tri : seulement sur les champs renvoyés"
+req "tri sur un champ inconnu" 400 GET "/recettes/?sort=inexistant" ""; echo "    $(echo "$R" | jq -r .detail)"
+req "tri sur le mot de passe de l'auteur" 400 GET "/recettes/?sort=auteur.motDePasse" ""
+req "tri des personnes par mail (caché)" 400 GET "/personnes/?sort=adresseMail" ""
+req "tri par titre" 200 GET "/recettes/?sort=titre" ""
+req "tri par auteurId" 200 GET "/recettes/?sort=auteurId,desc" ""
+req "tri par nombreVues puis noteMoyenne" 200 GET "/recettes/?sort=nombreVues,desc&sort=noteMoyenne,desc" ""
+req "tri des personnes par pseudo" 200 GET "/personnes/?sort=pseudo" ""
+req "tri des images par date" 200 GET "/images/?sort=dateCreation,desc" ""
+echo "--- Archive retiré"
+req "recette en état ARCHIVE" 400 POST /recettes/ "$TA" '{"titre":"Archivée","categorie":"PLAT","etat":"ARCHIVE","portions":1}'
 echo "--- Recette complète"
 cnt() { echo "ingr=$(echo "$R" | jq '.ingredients|length') etapes=$(echo "$R" | jq -c '[.etapes[]|"\(.ordre):\(.texte)"]') ust=$(echo "$R" | jq '.ustensiles|length') tags=$(echo "$R" | jq -c '[.tags[]?.nom]')"; }
 req "POST recette complète" 201 POST /recettes/ "$TA" '{"titre":"Complète","categorie":"DESSERT","etat":"PRIVE","portions":4,"ingredients":[{"texte":"Farine"},{"texte":"Oeufs"}],"etapes":[{"ordre":1,"texte":"Mélanger"},{"ordre":2,"texte":"Cuire"}],"ustensiles":[{"texte":"Fouet"}]}'; RC=$(echo "$R" | jq -r .id); echo "    $(cnt)"
@@ -93,7 +134,7 @@ req "POST ordres en double" 409 POST /recettes/ "$TA" '{"titre":"Doublon","categ
 req "B modifie la complète de A" 404 PATCH /recettes/$RC/ "$TB" '{"etapes":[]}'
 req "tags dans la vue complète (privée de A)" 200 GET /recettes/$RPRIV/ "$TA"; echo "    $(cnt)"
 echo "--- Personnes"
-req "B lit le profil de A" 200 GET /personnes/$IA/ "$TB"; echo "    mail visible ? $(echo "$R" | jq 'has("adresseMail")')"
+req "B lit le profil de A" 200 GET /personnes/$IA/ "$TB"; echo "    mail visible ? $(echo "$R" | jq 'has("adresseMail")') ; archive ? $(echo "$R" | jq 'has("archive")')"
 req "B modifie le profil de A" 403 PATCH /personnes/$IA/ "$TB" '{"pseudo":"pirate"}'
 req "suppression de compte (route retirée)" 405 DELETE /personnes/$IA/ "$TA"
 req "A modifie son profil" 200 PATCH /personnes/$IA/ "$TA" "{\"pseudo\":\"a2$N\"}"
@@ -153,6 +194,20 @@ req "B met son image sur son profil" 200 PATCH /personnes/$IB/ "$TB" "{\"imgId\"
 req "visiteur voit l'image de profil de B" 200 GET /images/$IMGB/ ""
 req "inscription avec l'image de B" 403 POST /personnes/ "" "{\"pseudo\":\"c$N\",\"adresseMail\":\"c$N@test.fr\",\"motDePasse\":\"motdepasse123\",\"imgId\":$IMGB}"
 req "inscription avec une image par défaut" 201 POST /personnes/ "" "{\"pseudo\":\"c$N\",\"adresseMail\":\"c$N@test.fr\",\"motDePasse\":\"motdepasse123\",\"imgId\":$STD}"
-req "B donne un avis" 201 POST /avis/ "$TB" "{\"personneId\":$IB,\"recetteId\":$RI,\"etoiles\":5,\"commentaire\":\"Belle photo\"}"
-req "liste des avis" 200 GET "/avis/?size=1000" ""; echo "    avis de B : $(echo "$R" | jq -c "[.content[] | select(.recetteId == $RI) | {auteurPseudo, auteurImgId}]") (image attendue $IMGB)"
+req "B donne un avis" 201 POST /recettes/$RI/avis/ "$TB" '{"etoiles":5,"texte":"Belle photo"}'
+req "avis de la recette" 200 GET /recettes/$RI/avis/ ""; echo "    avis de B : $(echo "$R" | jq -c "[.content[] | {auteurPseudo, auteurImgId}]") (image attendue $IMGB)"
+echo "--- Vues"
+vues() { req "$1" 200 GET /recettes/$RI/ "$TA"; echo "    nombreVues=$(echo "$R" | jq .nombreVues) (attendu $2)"; }
+vues "au départ" 0
+req "visiteur signale une vue" 401 POST /recettes/$RI/vue/ ""
+req "A regarde sa propre recette" 403 POST /recettes/$RI/vue/ "$TA"
+req "B regarde la privée de A" 404 POST /recettes/$RPRIV/vue/ "$TB"
+req "B regarde la recette" 204 POST /recettes/$RI/vue/ "$TB"
+vues "après B" 1
+req "B regarde encore" 204 POST /recettes/$RI/vue/ "$TB"
+vues "B revient (une seule fois par personne)" 1
+req "login C" 200 POST /auth/login/ "" "{\"adresseMail\":\"c$N@test.fr\",\"motDePasse\":\"motdepasse123\"}"; TC=$(echo "$R" | jq -r .accessToken)
+req "C regarde la recette" 204 POST /recettes/$RI/vue/ "$TC"
+vues "après C" 2
+req "liste des recettes" 200 GET "/recettes/?size=1000" ""; echo "    nombreVues dans la liste : $(echo "$R" | jq "[.content[] | select(.id == $RI) | .nombreVues][0]") (attendu 2)"
 echo "=== $OK OK, $KO KO"

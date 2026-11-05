@@ -1,7 +1,6 @@
 # Images (IMG)
 
-Rôles, visibilité calculée, stockage local et protection des fichiers.
-Le gel de la photo publiée est aussi décrit dans publication-concurrence ; les détails de formats et routes restent dans docs/images.md.
+Rôles, stockage local et accès calculé selon l’élément utilisant l’image. `utilisee` indique une référence, pas la visibilité. La galerie personnelle conserve les images réutilisables ; les anciennes règles de cache et d’archivage sont remplacées ci-dessous. Swagger décrit les routes actuelles ; `docs/` est historique.
 
 ### IMG-01 — Ancienne image publique par personne 0
 - Statut : remplacé par IMG-03
@@ -22,8 +21,8 @@ Le gel de la photo publiée est aussi décrit dans publication-concurrence ; les
 - Pourquoi : L’utilisateur remplace explicitement public/private par standard/personnelle et distingue image stockée et image utilisée.
 - Code : `RoleImage` (`models.enums`).
 
-### IMG-04 — publicAccessible calculé, jamais synchronisé manuellement
-- Statut : actif
+### IMG-04 — Ancienne Formula publicAccessible
+- Statut : remplacé par IMG-25
 - Source : 2026-10-21 (session [05-2026-10-20.md, l. 1737](/home/h-delaplace/.local/state/cerveau-recette/sessions/05-2026-10-20.md#L1737)) ; commit `c85104f` ; doc [docs/images.md#accès-automatique](../../docs/images.md#accès-automatique)
 - Choix : Calculer l’accès avec Formula selon rôle et références : profil ou recette PUBLIC publient une image personnelle ; le dernier lien public retiré la rend privée. Une recette PRIVE/ARCHIVE ne publie pas sa photo ; un profil archivé compte encore.
 - Pourquoi : Dériver l’accès de l’utilisation effective sans booléen client ni compteur à synchroniser.
@@ -69,16 +68,16 @@ Le gel de la photo publiée est aussi décrit dans publication-concurrence ; les
 - Pourquoi : Réduire le coût et les risques de décompression ; ne pas se fier à une taille annoncée ou persistée.
 - Revenir dessus si : L’application est exposée : F02 demande encore débit, concurrence et quotas ; ce sont des recommandations non arbitrées.
 
-### IMG-11 — Dossier privé, clés serveur et octets contrôlés
+### IMG-11 — Dossier privé et clés serveur
 - Statut : actif
-- Source : 2026-10-22 (session [11-2026-10-22.md, l. 680](/home/h-delaplace/.local/state/cerveau-recette/sessions/11-2026-10-22.md#L680)) ; commit `c85104f` ; doc [docs/images.md#stockage-et-suppression](../../docs/images.md#stockage-et-suppression)
-- Choix : Stocker hors static avec IMAGE_DIRECTORY configurable, noms UUID, refus des liens symboliques et sans chemin exposé. Lire les octets après contrôle des droits, avec no-store, nosniff et CSP ; mêmes droits pour métadonnées et fichier.
+- Source : 2026-10-22 (session [11-2026-10-22.md, l. 680](/home/h-delaplace/.local/state/cerveau-recette/sessions/11-2026-10-22.md#L680)) ; commits `c85104f`, `a80a39c` (cache actualisé) ; doc [docs/images.md#stockage-et-suppression](../../docs/images.md#stockage-et-suppression)
+- Choix : Stocker hors static avec IMAGE_DIRECTORY configurable, noms UUID, refus des liens symboliques et sans chemin exposé. Lire les octets après contrôle des droits ; mêmes droits pour métadonnées et fichier. L’ancien `no-store` est remplacé par le cache privé d’une heure (IMG-22) ; ne pas retenir l’ancien en-tête CSP comme état courant.
 - Pourquoi : Une ancienne URL correcte ne doit pas permettre de relire une image devenue privée.
 - Code : `LocalImageStorage` (`service.img`).
-- Revenir dessus si : Un autre serveur expose le dossier ou un cache est ajouté ; une copie déjà téléchargée ne peut être retirée.
+- Revenir dessus si : Un autre serveur expose le dossier ; une copie déjà téléchargée peut rester dans le cache client.
 
-### IMG-12 — isReferenced indépendant de publicAccessible
-- Statut : actif
+### IMG-12 — Ancienne requête isReferenced distincte de publicAccessible
+- Statut : remplacé par IMG-25
 - Source : 2026-10-22 (session [11-2026-10-22.md, l. 664](/home/h-delaplace/.local/state/cerveau-recette/sessions/11-2026-10-22.md#L664)) ; commit `c85104f` ; doc [docs/images.md#stockage-et-suppression](../../docs/images.md#stockage-et-suppression)
 - Choix : Vérifier l’utilisation avant suppression via ImgRepository.isReferenced : une requête avec EXISTS sur profils et recettes de tout état, sans colonne ni champ persisté. Garder publicAccessible pour la lecture.
 - Pourquoi : L’utilisateur demande une fonction, pas un état stocké ; une image privée peut encore être utilisée.
@@ -103,9 +102,9 @@ Le gel de la photo publiée est aussi décrit dans publication-concurrence ; les
 - Pourquoi : La valeur stockée n’est pas nécessaire pour limiter les fichiers ; les contrôles doivent porter sur les octets réels.
 
 ### IMG-16 — Bibliothèque générique et table ImageAccess
-- Statut : abandonné
+- Statut : remplacé par IMG-23
 - Source : 2026-10-23 (session [11-2026-10-22.md, l. 1174](/home/h-delaplace/.local/state/cerveau-recette/sessions/11-2026-10-22.md#L1174)) ; non commité ; doc [docs/images.md#stockage-et-suppression](../../docs/images.md#stockage-et-suppression)
-- Choix : Ne pas ajouter accès rapide/Mes images, table ImageAccess, refonte des références ou suppression du rôle. Conserver le modèle d’images existant.
+- Choix : La piste de refonte a été abandonnée ; le code du 04/11 comprend désormais une galerie personnelle sans table ImageAccess.
 - Pourquoi : Après plusieurs pistes, l’utilisateur demande explicitement d’oublier le redécoupage et de revenir au gel des recettes.
 
 ### IMG-17 — Purge d’images, trigger et tâche planifiée différés
@@ -115,15 +114,15 @@ Le gel de la photo publiée est aussi décrit dans publication-concurrence ; les
 - Pourquoi : L’utilisateur revient à une solution simple et accepte de conserver la référence ; la gestion du nettoyage est reportée.
 
 ### IMG-18 — Immuabilité globale des fichiers image
-- Statut : abandonné
+- Statut : remplacé par IMG-24
 - Source : 2026-10-23 (session [11-2026-10-22.md, l. 1153](/home/h-delaplace/.local/state/cerveau-recette/sessions/11-2026-10-22.md#L1153)) ; non commité ; doc [docs/images.md#utilisation](../../docs/images.md#utilisation)
-- Choix : La piste interdisant tout remplacement de fichier et autorisant seulement ajout/suppression n’a pas été retenue. La gestion courante reste, avec interdiction de remplacement lorsqu’une recette déjà publiée utilise l’image (PUB-08).
+- Choix : L’ancien CRUD proposait une gestion mutable des octets. Dans l’API V2 aucune route ne remplace un fichier ; voir IMG-24.
 - Pourquoi : L’utilisateur abandonne la refonte ; le gel doit malgré tout couvrir la photo publiée.
 
-### IMG-19 — Date et archive de Img conservées, sens à préciser
-- Statut : à arbitrer
+### IMG-19 — Ancien champ archive de Img
+- Statut : remplacé par IMG-26
 - Source : 2026-10-13–14 (session [01-2026-10-12.md, l. 614](/home/h-delaplace/.local/state/cerveau-recette/sessions/01-2026-10-12.md#L614)) ; doc [docs/modele-metier-recettes.md#3-soft-delete](../../docs/modele-metier-recettes.md#3-soft-delete) ; doc [docs/images.md#utilisation](../../docs/images.md#utilisation)
-- Choix : Conserver dateCreation et archive sur Img, demandés initialement. Contradiction de vocabulaire : le modèle parle soft delete, tandis que le contrat DELETE supprime physiquement une personnelle inutilisée ; aucun workflow d’archivage utilisateur n’est défini.
+- Choix : Ancien état : dateCreation et archive étaient conservés. Le champ archive a été retiré le 04/11 ; dateCreation est conservée.
 - Pourquoi : L’utilisateur demande une date et un soft delete ; raison non documentée pour leur articulation avec le DELETE physique.
 
 
@@ -143,3 +142,39 @@ Le gel de la photo publiée est aussi décrit dans publication-concurrence ; les
 - Suite : `DefaultImageProvider` supprimé le même jour (plus d'image STANDARD imposée à l'inscription : sans choix, `img = null`).
 - Code : `Personne`, `Recette` (persistance/entities).
 - Revenir dessus si : Le front exige toujours une image ; sinon il affiche une image par défaut quand `img` est null.
+
+### IMG-22 — Cache privé des images personnelles
+- Statut : actif
+- Source : 2026-11-04 (discussion du jour) ; commit `a80a39c`
+- Choix : le contrôleur d’image utilise un cache privé d’une heure (`maxAge(1h).cachePrivate()`). Une copie déjà téléchargée peut rester dans le cache client.
+- Pourquoi : raison non documentée ; le réglage de cache remplace les anciennes notes `no-store`.
+- Code : `ImgController`.
+
+### IMG-23 — Galerie et réutilisation des images personnelles
+- Statut : actif
+- Source : 2026-11-04 (discussion du jour, l. 603-626) ; commit `a80a39c`
+- Choix : Garder l’historique des images personnelles retirées des recettes pour les réutiliser ou les supprimer si elles ne sont plus utilisées.
+- Pourquoi : l’utilisateur veut conserver ses anciennes images comme historique réutilisable.
+- Code : `ImgController`, `ImgServiceImpl`, `ImgRepository`.
+
+### IMG-24 — Pas de route de remplacement du fichier image
+- Statut : actif
+- Source : 2026-11-04 (discussion du jour, l. 568-595) ; commit `a80a39c`
+- Choix : Aucune route PUT/PATCH ne remplace le fichier d’une image ; la mise à jour des octets n’est pas exposée par l’API.
+- Pourquoi : Simplifier le remplacement en envoyant une nouvelle image puis en changeant `imgId`, sans route dédiée de remplacement.
+- Code : `ImgController`, `ImgServiceImpl`.
+
+### IMG-25 — Visibilité et utilisation de l’image sont distinctes
+- Statut : actif
+- Source : 2026-11-04 (discussion du jour) ; commit `a80a39c`
+- Choix : `ImgRepository.VISIBLE` détermine l’accès : image STANDARD, image personnelle du demandeur, image d’une recette visible ou image de profil. `Img.utilisee` est un `@Formula` distinct qui indique si elle est référencée et sert à la suppression/DTO. Les images suivent l’accès à leur recette ; un lien de profil est visible.
+- Pourquoi : L’utilisateur veut que l’accès à l’image suive l’élément visible, tout en gardant une bibliothèque personnelle réutilisable.
+- Écarté : Un champ unique mêlant visibilité et référence ; l’usage n’est pas une preuve de visibilité.
+- Code : `ImgRepository`, `Img.utilisee`, `RecetteRepository.VISIBLE`.
+
+### IMG-26 — Date de création conservée, archive de Img retirée
+- Statut : actif
+- Source : 2026-11-04 (discussion du jour, l. 786-790) ; commit `a80a39c`
+- Choix : Garder `dateCreation`, retirer `archive` de l’entité et des DTO ; aucun workflow d’archivage d’image n’est défini.
+- Pourquoi : l’utilisateur estime explicitement que `archive` ne sert à rien ; `dateCreation` est gardée pour l’affichage ou le tri.
+- Code : `Img`.

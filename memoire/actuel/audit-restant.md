@@ -1,17 +1,15 @@
-# Audit API — points restants
+# Points encore ouverts au 2026-11-04
 
-Source : `docs/audit-api-securite-2026-10-21.md` (lire seulement la section du point traité). Ordre proposé par l'audit : F03 → F04/F05/F06 → F01 → F07/F08 → F09 ; F02 avant si exposé à des inconnus. Accord utilisateur avant chaque correction.
+Voir [F06-conflits-409.md](F06-conflits-409.md) : le diff Old n’est plus la vérification pertinente ; la validation de concurrence V2 reste ouverte.
 
-| Point | Sujet | État au 2026-11-02 |
-|---|---|---|
-| F03 | Références `null` en PATCH | Fait (commit `c85104f`) |
-| F04 | Image utilisée pas forcément publique | Fait (`c85104f`) |
-| F05 | Politique de suppression | Recettes faites (non commité : brouillon supprimé physiquement, publiée → ARCHIVE). **Comptes : à arbitrer** |
-| F06 | Conflits prévisibles en 500 | En cours, voir [F06](F06-conflits-409.md) |
-| F01 | Ancien formulaire écrase un ajout récent | À faire (version d'agrégat à l'écriture) |
-| F07 | Aucune route n'enregistre une consultation | À faire (règle métier à définir) |
-| F08 | Retrait d'un favori bloqué si recette devenue privée | À faire (règle à arbitrer) |
-| F09 | 401 sans `WWW-Authenticate: Bearer` | À faire |
-| F02 | Limites anti-abus (débit, tailles, quotas) | À faire si exposé ; TP → probablement minimal |
+| Point | État |
+|---|---|
+| F01 — formulaire ancien qui écrase une modification récente | À arbitrer |
+| F08 — retrait d’activité si la recette est masquée | À arbitrer |
+| F09 — challenge Bearer sur 401 | À arbitrer |
+| F02 — limites anti-abus | À arbitrer selon exposition |
+| open-in-view | À vérifier |
+| Documentation `docs/` | Ancienne et périmée ; Swagger est la référence actuelle. Décider si une mise à jour documentaire est souhaitée. |
+| Scratchpad temporaire | Nettoyage à faire seulement après accord explicite. |
 
-Audit statique plus ancien : `docs/audit-statique-2026-10-20.md` (A01…, R01…), recoupe en partie ; non suivi point par point.
+Les recommandations d’audit ne valent pas décisions utilisateur. Vérifier le code avant toute reprise.

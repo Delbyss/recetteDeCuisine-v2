@@ -1,14 +1,10 @@
-# F06 — conflits prévisibles en 409 (tâche interrompue)
+# F06 — Conflits 409 et vérification de concurrence V2
 
-Audit : `docs/audit-api-securite-2026-10-21.md#f06`. Le « problème n°4 » cité par l'utilisateur le 23/10 = F06 (ordre de traitement de la session du 22/10 : n°1 F03, n°2 F04, n°3 F05, n°4 F06) — déduction, à confirmer d'un mot.
+L’ancienne demande de reprise du diff Old est caduque : le code a depuis été réécrit et le gestionnaire V2 reconnaît les contraintes connues et les verrous. Ne pas reprendre l’audit de l’ancien diff.
 
-## Fait (non commité, d'après la session du 23/10 et les logs)
-- Doublons simultanés d'avis, consultations, liens tags → une création + 409, sans écrasement.
-- Ordre d'étape occupé vérifié en POST, PATCH, PUT et déplacement ; requêtes de contrôle empêchées de flusher l'entité partiellement modifiée.
-- `KnownConflict` centralise messages et contraintes SQL reconnues (dont PK PostgreSQL des associations). Conflits version/verrou (directs ou au commit) → 409 ; SQL inconnues → 500. Pas d'upsert ni de retry automatique.
-- Tests : 41 ciblés OK, puis suite complète 252 OK (log du 23/10 11:34). Code non modifié depuis ; seuls `docs/api.md`, `docs/erreurs-api.md`, l'audit ont été retouchés après.
+## État au 2026-11-04
+- `5fab064` réécrit `GlobalExceptionHandler` : contraintes SQL métier connues et verrous reconnus en 409 ; SQL inconnue en 500.
+- La vérification de concurrence des opérations recette V2 sur PostgreSQL reste ouverte. Les tests de concurrence précédents ne remplacent pas cette validation.
+- Le refresh a été vérifié séparément sur PostgreSQL : deux demandes simultanées donnent 200/401, puis le jeton renouvelé est refusé après révocation de famille.
 
-## Reste à faire
-- Relire le diff (`git diff`, fichiers non suivis : `KnownConflict`, `RecettePublication`, `AbstractRecipeElementService`, `ApiConflictsTest`, `RecettePublicationApiTest`) et la cohérence des docs retouchées (lignes vides parasites visibles dans `docs/erreurs-api.md`/audit).
-- Confirmer avec l'utilisateur que F06 est clos, puis commit (+ push sur demande).
-- PostgreSQL réel jamais testé (tests en H2).
+Voir aussi [ERR-07](../choix/erreurs.md) et [PUB-11](../choix/publication-concurrence.md). Ne pas déclarer toute la vérification F06 close avant le contrôle V2 restant.

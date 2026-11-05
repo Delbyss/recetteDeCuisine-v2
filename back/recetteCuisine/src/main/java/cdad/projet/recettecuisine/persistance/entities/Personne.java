@@ -53,9 +53,6 @@ public class Personne extends BaseAbstractPersistable<Long> {
     @JoinColumn(name = "img_id", nullable = true, foreignKey = @ForeignKey(name = "fk_personnes_img"))
     private Img img;
 
-    @Column(name = "archive", nullable = false)
-    @ToString.Include
-    private boolean archive;
 
     @OneToMany(mappedBy = "auteur")
     private List<Recette> recettes = new ArrayList<>();
