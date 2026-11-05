@@ -8,6 +8,11 @@ spring:
       - optional:file:./.env[.properties]
       - optional:file:./back/recetteCuisine/.env[.properties]
 
+  threads:
+    virtual:
+      # Threads virtuels (Java 21+) : une requête qui attend (base, disque) n'occupe presque rien.
+      enabled: true
+
   devtools:
     restart:
       # Écrit par process-classes après la copie des annotations, jamais pendant javac.
