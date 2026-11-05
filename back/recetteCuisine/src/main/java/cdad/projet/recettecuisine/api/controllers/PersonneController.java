@@ -11,6 +11,7 @@ import cdad.projet.recettecuisine.api.mappers.commons.EntityReferences;
 import cdad.projet.recettecuisine.persistance.entities.Personne;
 import cdad.projet.recettecuisine.service.InscriptionService;
 import cdad.projet.recettecuisine.service.PersonneService;
+import cdad.projet.recettecuisine.service.commons.exceptions.NotImplementedException;
 
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -55,4 +56,10 @@ public class PersonneController extends CrudControllerSupport<Personne, Long, Pe
     @PatchMapping(value = "{id}/", consumes = "application/json")
     @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(mediaType = "application/json", schema = @Schema(implementation = PersonneModificationDto.class)))
     public ResponseEntity<PersonneLectureDto> patch(@PathVariable Long id, @RequestBody JsonNode request) { return modify(id, request, PersonneModificationDto.class); }
+
+    /** Prévu mais pas disponible dans ce TP : répond toujours 501 (le mot de passe n'est modifiable nulle part). */
+    @PutMapping("{id}/mot-de-passe/")
+    public ResponseEntity<Void> motDePasse(@PathVariable Long id) {
+        throw new NotImplementedException("Le changement de mot de passe n'est pas disponible.");
+    }
 }

@@ -5,6 +5,7 @@ import cdad.projet.recettecuisine.persistance.entities.recette.Recette;
 import cdad.projet.recettecuisine.persistance.enums.Categorie;
 import cdad.projet.recettecuisine.persistance.enums.EtatRecette;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import cdad.projet.recettecuisine.utils.copiecontraintes.CopieContraintes;
 import cdad.projet.recettecuisine.api.config.openapi.GlobalSchema;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -45,20 +46,24 @@ public class RecetteModificationDto extends DtoBase implements RecetteContenuDto
 
     @Valid
     @CopieContraintes.Exclude
+    @Size(max = Recette.MAX_INGREDIENTS, message = "Pas plus de " + Recette.MAX_INGREDIENTS + " ingrédients par recette.")
     @NotNull(message = "Les ingrédients doivent être un tableau, éventuellement vide.")
     private List<@NotNull(message = "Un ingrédient ne peut pas être nul.") IngredientRecetteDto> ingredients;
 
     @Valid
     @CopieContraintes.Exclude
+    @Size(max = Recette.MAX_ETAPES, message = "Pas plus de " + Recette.MAX_ETAPES + " étapes par recette.")
     @NotNull(message = "Les étapes doivent être un tableau, éventuellement vide.")
     private List<@NotNull(message = "Une étape ne peut pas être nulle.") EtapeRecetteDto> etapes;
 
     @Valid
     @CopieContraintes.Exclude
+    @Size(max = Recette.MAX_USTENSILES, message = "Pas plus de " + Recette.MAX_USTENSILES + " ustensiles par recette.")
     @NotNull(message = "Les ustensiles doivent être un tableau, éventuellement vide.")
     private List<@NotNull(message = "Un ustensile ne peut pas être nul.") UstensileRecetteDto> ustensiles;
 
     @CopieContraintes.Exclude
+    @Size(max = Recette.MAX_TAGS, message = "Pas plus de " + Recette.MAX_TAGS + " tags par recette.")
     @NotNull(message = "Les tags doivent être un tableau, éventuellement vide.")
     private List<@NotNull(message = "Un tag ne peut pas être nul.") String> tags;
 }
@@ -66,7 +71,7 @@ public class RecetteModificationDto extends DtoBase implements RecetteContenuDto
 /*
 ================ RAPPORT DE COPIE ================
 Source : cdad.projet.recettecuisine.persistance.entities.recette.Recette
-Compilation : 05/11/2026 13:40:14
+Compilation : 05/11/2026 14:16:11
 
 --- ATTRIBUTS SOURCE NON PRIS EN COMPTE PAR LA COPIE ---
     Personne auteur
@@ -77,6 +82,7 @@ Compilation : 05/11/2026 13:40:14
     List<Avis> avis
     List<Consultation> consultations
     List<Commentaire> commentaires
+    List<Favori> favoris
 
 --- NOUVEAUX ATTRIBUTS DTO SANS CORRESPONDANCE SOURCE ---
     (aucun)

@@ -45,7 +45,8 @@ public class ApiSecurityConfig {
                 .sessionManagement(config -> config.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .requestCache(config -> config.disable())
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/me/", "/api/v1/consultations/**").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/me/", "/api/v1/consultations/**", "/api/v1/favoris/**",
+                                "/api/v1/recettes/*/favori/").authenticated()
                         .requestMatchers(HttpMethod.GET, DOCUMENTATION).permitAll()
                         .requestMatchers(HttpMethod.HEAD, DOCUMENTATION).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/**").permitAll()

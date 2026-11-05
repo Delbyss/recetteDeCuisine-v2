@@ -122,6 +122,12 @@ public class RecetteServiceImpl extends AbstractService<Recette, Long, RecetteRe
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public Page<Recette> findByAuteur(Long auteurId, Pageable pageable) {
+        return repository.findAllVisibleByAuteur(auteurId, currentPersonne.optionalId(), pageable);
+    }
+
+    @Override
     public void requireContenuModifiable(Recette recette) {
         if (avis.existsByRecetteId(recette.getId())) throw new ConflictException(CONTENU_FIGE);
     }

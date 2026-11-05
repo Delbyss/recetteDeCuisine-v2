@@ -7,9 +7,11 @@ import java.util.Optional;
 /** Conflits identifiés : mêmes messages pour les contrôles de service et les contraintes SQL connues. */
 public enum KnownConflict {
     MAIL("uk_personnes_adresse_mail", "Cette adresse mail est déjà utilisée."),
+    PSEUDO("uk_personnes_pseudo", "Ce pseudo est déjà utilisé."),
     TAG_NAME("uk_tags_nom", "Ce tag vient d'être créé par une autre requête. Réessayez pour le réutiliser."),
     REVIEW("avis_pkey", "Vous avez déjà laissé un avis sur cette recette."),
-    CONSULTATION("consultations_pkey", "Une consultation existe déjà pour cette recette. Modifiez-la au lieu de la recréer."),
+    CONSULTATION("consultations_pkey", "Cette vue vient d'être enregistrée par une autre requête."),
+    FAVORI("favoris_pkey", "Cette recette vient d'être ajoutée à vos favoris par une autre requête."),
     RECIPE_TAG("recette_tags_pkey", "Ce tag est déjà associé à cette recette."),
     STEP_ORDER("uk_etapes_recette_ordre", "Cet ordre est déjà utilisé dans cette recette.");
 

@@ -18,3 +18,18 @@ Fait :
 - Scénario : 160 OK, 0 KO, aucune « Erreur inattendue ». Lancé dans un schéma PostgreSQL `scenario` à part (l'appli de l'utilisateur tournait sur 8080).
 
 Constat : sans paramètre de tri, `sort=inexistant` donnait 500 et `sort=auteur.motDePasse` 200 (fuite par l'ordre) ; corrigé (400).
+
+## Suite : audit de sécurité et d'usage (commit 1845deb puis corrections)
+
+Sondes (script temporaire `sondes.sh` du scratchpad) : affectation de champs, jetons, entrées limites, concurrence, CORS, slash final.
+Décisions de l'utilisateur et corrections :
+- Verrou de version : il ne servait à rien (`version` en READ_ONLY, donc ignorée). Maintenant renvoyée par le front, comparée en PUT/PATCH : 409.
+- Changer de mail ou de mot de passe : 501 « pas disponible » (nouvelle `NotImplementedException`, route `PUT /personnes/{id}/mot-de-passe/`).
+- Pseudo unique (contrainte SQL + contrôle sans casse).
+- Limites des listes (ingrédients, étapes, ustensiles, tags) ; pages de 100 au plus.
+- Délai de 2 s sur login raté essayé puis retiré (contourné par des essais en parallèle ; pas utile pour le TP).
+- Champs JSON inconnus : ignorés (pratique la plus répandue, défaut de Spring) ; pas de changement.
+- Favori séparé de Consultation (entité `Favori`, sa propre recette permise) ; Consultation = vues seulement, lecture seule.
+- `?auteurId=` sur la liste des recettes ; `auteurPseudo`/`auteurImgId` dans résumé et détail (@EntityGraph : une requête).
+Scénario : 189 OK, 0 KO.
+Reste : CORS ou proxy Vite au moment du front.

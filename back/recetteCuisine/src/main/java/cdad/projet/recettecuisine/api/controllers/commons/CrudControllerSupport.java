@@ -1,10 +1,13 @@
 package cdad.projet.recettecuisine.api.controllers.commons;
 
+import cdad.projet.recettecuisine.api.dtos.commons.DtoVersionnage;
 import cdad.projet.recettecuisine.api.mappers.commons.EntityDtoMapper;
 import cdad.projet.recettecuisine.api.mappers.commons.EntityReferences;
+import cdad.projet.recettecuisine.persistance.commons.BasePersistable;
 import cdad.projet.recettecuisine.persistance.commons.CompositeId2Long;
 import cdad.projet.recettecuisine.service.commons.Service;
 import cdad.projet.recettecuisine.service.commons.exceptions.BadRequestException;
+import cdad.projet.recettecuisine.service.commons.exceptions.ConflictException;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
@@ -21,7 +24,7 @@ import org.springframework.http.ResponseEntity;
 import tools.jackson.databind.JsonNode;
 
 /** Seulement la plomberie CRUD ; les routes et types DTO restent explicites. */
-public abstract class CrudControllerSupport<E, PK, W, P, L> {
+public abstract class CrudControllerSupport<E extends BasePersistable<?>, PK, W extends DtoVersionnage, P extends DtoVersionnage, L> {
     protected final Service<E, PK> service;
     protected final EntityDtoMapper<E, W, P, L> mapper;
     protected final EntityReferences references;
@@ -105,15 +108,26 @@ public abstract class CrudControllerSupport<E, PK, W, P, L> {
 
     /** PUT : tous les champs éditables du DTO recopiés dans l'entité chargée. */
     protected Consumer<E> replaceChanges(W request) {
-        return entity -> mapper.replace(request, entity, references);
+        return entity -> {
+            requireVersion(request.getVersion(), entity);
+            mapper.replace(request, entity, references);
+        };
     }
 
     /** PATCH : le DTO courant reçoit les seules propriétés envoyées, puis est recopié dans l'entité chargée. */
     protected Consumer<E> patchChanges(PatchSupport.Prepared<P> request) {
         return entity -> {
+            requireVersion(request.values().getVersion(), entity);
             P current = mapper.toModificationDto(entity);
             mapper.patch(patches.apply(request, current), entity, references);
         };
+    }
+
+    /** Version envoyée par le front différente de celle en base : quelqu'un a modifié la ressource depuis sa lecture. */
+    private static void requireVersion(Long envoyee, BasePersistable<?> entity) {
+        if (envoyee != null && !envoyee.equals(entity.getVersion())) {
+            throw new ConflictException("Cette ressource a changé. Actualisez-la avant de réessayer.");
+        }
     }
 
     protected ResponseEntity<Void> remove(PK id) {

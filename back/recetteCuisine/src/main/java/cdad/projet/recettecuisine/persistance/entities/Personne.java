@@ -18,7 +18,10 @@ import lombok.ToString;
 
 @Entity
 @Table(name = "personnes", indexes = @Index(name = "ix_personnes_img", columnList = "img_id"),
-        uniqueConstraints = @UniqueConstraint(name = "uk_personnes_adresse_mail", columnNames = "adresse_mail"))
+        uniqueConstraints = {
+                @UniqueConstraint(name = "uk_personnes_adresse_mail", columnNames = "adresse_mail"),
+                @UniqueConstraint(name = "uk_personnes_pseudo", columnNames = "pseudo")
+        })
 @Getter
 @NoArgsConstructor
 @Setter

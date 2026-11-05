@@ -14,7 +14,12 @@ Projet recodé petit à petit par l'utilisateur pour maîtriser son code, plus s
 - Avis, commentaires, tri (2026-11-05) :
   - Avis = note 1-5 + `texte` facultatif, un par personne et par recette, sous `/recettes/{id}/avis/{personneId}/` ; auteur = moi, recette = chemin (plus d'identifiants dans le corps) ; modifiable et supprimable par son auteur seul ; `dateAvis` = dernière modification ; pas sur sa propre recette. Le gel ne dépend que des avis (supprimer le dernier dégèle). `Recette.nombreAvis` et `noteMoyenne` (@Formula).
   - Commentaire (nouveau, `associations/`) sous `/recettes/{id}/commentaires/` : plusieurs par personne, permis sur sa recette, jamais modifié, ne fige pas ; DELETE = `supprime = true` + texte effacé (ligne gardée pour la discussion).
-  - Consultations privées : chacun ne voit que les siennes.
+  - Consultations = vues seulement (lecture seule : `GET /consultations/`, `GET /consultations/{recetteId}/`, les miennes) ; créées par `POST /recettes/{id}/vue/`.
+  - Favoris séparés (entité `Favori`) : `PUT/DELETE/GET /recettes/{id}/favori/` (idempotents, sa propre recette permise), `GET /favoris/` = mes recettes favorites (résumé).
+  - Verrou de version : `version` renvoyée par le front en PUT/PATCH comparée à la base (409 si différente, pas de contrôle si absente) dans `CrudControllerSupport`.
+  - Mail non modifiable et `PUT /personnes/{id}/mot-de-passe/` : 501 (`NotImplementedException`, pas disponible dans ce TP). Pseudo unique sans casse (`uk_personnes_pseudo` + contrôle service).
+  - Limites : 50 ingrédients, 50 étapes, 30 ustensiles, 10 tags (constantes de `Recette`) ; pages de 100 au plus. Pas de protection contre les essais de mots de passe (choix du TP).
+  - Liste des recettes : `?auteurId=` (mes recettes = mon id) ; `auteurPseudo`/`auteurImgId` dans la liste et le détail, auteur chargé par `@EntityGraph` (une seule requête).
   - Tri : `CrudControllerSupport.triSurDto` n'accepte que les champs simples du DTO renvoyé qui existent dans l'entité (`xxxId` → `xxx.id`), sinon 400.
   - `archive` retiré partout (`EtatRecette.ARCHIVE`, `Personne.archive`, contrôles de connexion/refresh).
 - Tests de Old repris le 2026-11-03 comme guide, puis retirés le 2026-11-04 (ils décrivaient l'ancienne API) avec le profil `guide` ; remplacés par le scénario HTTP `src/test/http/scenario.sh`. Non repris : `models/validators` (`ValidDateRange`/`DateRangeValidator`, venus de Library : vérifie qu'une date de fin ne précède pas la date de début, inutile ici ; supprimés par l'utilisateur le 2026-11-02), utils console (`AffichageConsole`, `LectureConsole`, `EnumUtils`, `UtilIterator`), `back/espaceTemporaireIa/`.
@@ -24,7 +29,7 @@ Projet recodé petit à petit par l'utilisateur pour maîtriser son code, plus s
   - `persistance/` : `entities/` (uniquement les tables), `enums/`, `commons/` (classes mères JPA) et `repositories/` (plus de dossier `models/` depuis le 2026-11-03).
   - `auth/` : tout ce qui touche la connexion — à la racine `AuthController` (HTTP seulement : cookie, en-têtes) et `AuthService(+Impl)` (login/refresh/logout, renvoie les deux jetons), `dtos/`, `config/` (ApiSecurityConfig, AuthProperties, SecurityErrorHandlers, AuthOriginFilter), `access/` (jeton d'accès 15 min : AccessTokenService(+Impl), AccessTokenFilter), `refresh/` (refresh token 7 j : entité/repo/service), `identite/` (PersonnePrincipal, PersonneUserDetailsService, CurrentPersonne).
   - `utils/` : outillage (copieur de règles uniquement ; `DatabaseConnectionCheck` supprimé le 2026-11-03, doublon du démarrage Hibernate).
-  - Dans chaque couche, mêmes sous-dossiers : `recette/` (Recette, Etape, Ingredient, Tag, Ustensile), `associations/` (Avis, Commentaire, Consultation, RecetteTag), `commons/` ; Personne et Img à la racine de la couche (seuls pour l'instant). Pas de suffixe `Entity`.
+  - Dans chaque couche, mêmes sous-dossiers : `recette/` (Recette, Etape, Ingredient, Tag, Ustensile), `associations/` (Avis, Commentaire, Consultation, Favori, RecetteTag), `commons/` ; Personne et Img à la racine de la couche (seuls pour l'instant). Pas de suffixe `Entity`.
   - Compiler avec `sh mvnw -q process-classes` (met aussi à jour les rapports DTO).
 - Rôle de Claude : guider, expliquer, comparer avec Old pour éviter les oublis de contrôle ; ne pas recoder à sa place sans demande.
 
@@ -34,7 +39,7 @@ Backend seul : `back/recetteCuisine` (Java 25, Spring Boot 4.1.1, JPA, Validatio
 ## Règles absolues
 - Pas de commit/push sans demande. Tests **désactivés par défaut** (`maven.test.skip`, ni compilés ni lancés, même par `mvn test`) ; Claude ne les lance que si besoin :
   - `sh mvnw test -Pcopieur` : tests du copieur (`utils/copiecontraintes`), doivent passer (39 au 2026-11-04).
-  - `bash src/test/http/scenario.sh [port]` (appli lancée, depuis `back/recetteCuisine`) : scénario HTTP de toute l'API (160 vérifications au 2026-11-05, doivent toutes passer). Tester depuis un jar copié hors de `target/` (piège VS Code) ; si l'appli de l'utilisateur tourne, lancer le jar dans un schéma à part (`currentSchema=scenario` + `hibernate.default_schema=scenario` + `hbm2ddl.create_namespaces=true`), sinon create-drop casse sa base.
+  - `bash src/test/http/scenario.sh [port]` (appli lancée, depuis `back/recetteCuisine`) : scénario HTTP de toute l'API (189 vérifications au 2026-11-05, doivent toutes passer). Tester depuis un jar copié hors de `target/` (piège VS Code) ; si l'appli de l'utilisateur tourne, lancer le jar dans un schéma à part (`currentSchema=scenario` + `hibernate.default_schema=scenario` + `hbm2ddl.create_namespaces=true`), sinon create-drop casse sa base.
 - Prévenir avant d'étendre le périmètre. Préserver `back/espaceTemporaireIa/` et les audits.
 
 ## Délégation GPT

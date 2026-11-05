@@ -16,6 +16,11 @@ public interface PersonneRepository extends BaseRepository<Personne, Long> {
 
     boolean existsByAdresseMailAndIdNot(String adresseMail, Long id);
 
+    /** Pseudo déjà pris, sans tenir compte de la casse (« Bob » et « bob » se confondent à l'écran). */
+    boolean existsByPseudoIgnoreCase(String pseudo);
+
+    boolean existsByPseudoIgnoreCaseAndIdNot(String pseudo, Long id);
+
     /** Verrou du compte : sérialise création, rotation et révocation des refresh d'une même personne. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from Personne p where p.id = :id")

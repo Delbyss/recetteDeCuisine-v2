@@ -10,6 +10,7 @@ import java.util.List;
 import cdad.projet.recettecuisine.persistance.entities.associations.Avis;
 import cdad.projet.recettecuisine.persistance.entities.associations.Commentaire;
 import cdad.projet.recettecuisine.persistance.entities.associations.Consultation;
+import cdad.projet.recettecuisine.persistance.entities.associations.Favori;
 import cdad.projet.recettecuisine.persistance.entities.associations.RecetteTag;
 import cdad.projet.recettecuisine.persistance.commons.BaseAbstractPersistable;
 import cdad.projet.recettecuisine.persistance.enums.Categorie;
@@ -50,6 +51,12 @@ import lombok.ToString;
 @Setter
 @ToString(callSuper = true, onlyExplicitlyIncluded = true)
 public class Recette extends BaseAbstractPersistable<Long> {
+        /** Taille maximale des listes envoyées avec la recette (contrôlée dans les DTO d'écriture). */
+        public static final int MAX_INGREDIENTS = 50;
+        public static final int MAX_ETAPES = 50;
+        public static final int MAX_USTENSILES = 30;
+        public static final int MAX_TAGS = 10;
+
         private static final int TITRE_MIN_LENGTH = 3;
         private static final int TITRE_MAX_LENGTH = 150;
 
@@ -144,11 +151,10 @@ public class Recette extends BaseAbstractPersistable<Long> {
         private EtatRecette etat;
 
         /**
-         * Vues : nombre de personnes différentes qui ont vraiment regardé la recette (une consultation datée par
-         * personne, voir ConsultationService.enregistrerVue). Calcul SQL à la lecture, jamais à synchroniser ;
-         * une consultation sans date (simple favori) ne compte pas.
+         * Vues : nombre de personnes différentes qui ont vraiment regardé la recette (une consultation par
+         * personne, voir ConsultationService.enregistrerVue). Calcul SQL à la lecture, jamais à synchroniser.
          */
-        @Formula("(select count(*) from consultations c where c.recette_id = id and c.date_derniere_vue is not null)")
+        @Formula("(select count(*) from consultations c where c.recette_id = id)")
         @Setter(AccessLevel.NONE)
         private long nombreVues;
 
@@ -185,4 +191,7 @@ public class Recette extends BaseAbstractPersistable<Long> {
 
         @OneToMany(mappedBy = "recette", cascade = CascadeType.REMOVE)
         private List<Commentaire> commentaires = new ArrayList<>();
+
+        @OneToMany(mappedBy = "recette", cascade = CascadeType.REMOVE)
+        private List<Favori> favoris = new ArrayList<>();
 }

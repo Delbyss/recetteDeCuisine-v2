@@ -61,7 +61,7 @@ public class ConsultationServiceImpl extends AbstractService<Consultation, Compo
         id.setCle1(currentPersonne.id());
         id.setCle2(recetteId);
         var existante = repository.findById(id);
-        if (existante.isPresent()) { // déjà vue (ou mise en favori) : seule la date change, le compteur non
+        if (existante.isPresent()) { // déjà vue : seule la date change, le compteur non
             existante.get().enregistrerVue();
             return existante.get();
         }
@@ -71,5 +71,14 @@ public class ConsultationServiceImpl extends AbstractService<Consultation, Compo
         consultation.setRecette(recette);
         consultation.enregistrerVue();
         return create(consultation); // règles du POST : pas sa propre recette (403)
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Consultation getMienne(Long recetteId) {
+        var id = new CompositeId2Long();
+        id.setCle1(currentPersonne.id());
+        id.setCle2(recetteId);
+        return getById(id);
     }
 }

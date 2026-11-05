@@ -10,4 +10,7 @@ public interface ConsultationService extends Service<Consultation, CompositeId2L
      * Recette visible pour moi (sinon 404) et pas la mienne (403). Appelée par POST /recettes/{id}/vue/.
      */
     Consultation enregistrerVue(Long recetteId);
+
+    /** Ma consultation de cette recette (sinon 404). */
+    Consultation getMienne(Long recetteId);
 }

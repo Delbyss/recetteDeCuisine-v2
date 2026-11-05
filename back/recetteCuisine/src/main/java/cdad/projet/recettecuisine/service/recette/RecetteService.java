@@ -7,6 +7,8 @@ import cdad.projet.recettecuisine.persistance.entities.recette.Ustensile;
 import cdad.projet.recettecuisine.service.commons.Service;
 
 import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -27,4 +29,7 @@ public interface RecetteService extends Service<Recette, Long> {
 
     /** 409 si la recette a déjà reçu un avis : son contenu (étapes, ingrédients, ustensiles, tags) est figé. */
     void requireContenuModifiable(Recette recette);
+
+    /** Les recettes de cet auteur visibles pour moi (?auteurId= de la liste). */
+    Page<Recette> findByAuteur(Long auteurId, Pageable pageable);
 }

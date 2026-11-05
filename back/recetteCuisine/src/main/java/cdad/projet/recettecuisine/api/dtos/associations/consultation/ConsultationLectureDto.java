@@ -10,7 +10,7 @@ import java.time.Instant;
 import lombok.Getter;
 import lombok.Setter;
 
-/** Réponse de l’API, avec la date de dernière vue gérée par le serveur. */
+/** Une recette que j'ai regardée, et quand pour la dernière fois (mon historique). */
 @Getter
 @Setter
 @CopieContraintes(Consultation.class)
@@ -22,9 +22,6 @@ public class ConsultationLectureDto extends DtoVersionnage {
     @Positive(message = "L'identifiant de la recette doit être positif.")
     @CopieContraintes.Include(sourceField = "recette", only = {NotNull.class})
     private Long recetteId;
-
-    @CopieContraintes.Exclude
-    private Boolean favori;
 
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     @CopieContraintes.Exclude

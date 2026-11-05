@@ -6,7 +6,8 @@ package cdad.projet.recettecuisine.service.commons.exceptions;
  * signale un statut oublié si on en ajoute une.
  */
 public abstract sealed class BusinessException extends RuntimeException
-        permits BadRequestException, ForbiddenException, NotFoundException, ConflictException, ContentTooLargeException {
+        permits BadRequestException, ForbiddenException, NotFoundException, ConflictException, ContentTooLargeException,
+        NotImplementedException {
     /**
      * @param clientMessage message métier destiné au client, sans détail technique
      */

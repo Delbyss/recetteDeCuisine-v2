@@ -12,6 +12,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
 
+/** Une vue : la personne a regardé la recette (historique et compteur nombreVues). Les favoris sont à part (Favori). */
 @Entity
 @Table(name = "consultations",
         indexes = {
@@ -38,16 +39,13 @@ public class Consultation extends BaseCompositePersistable<CompositeId2Long> {
     @JoinColumn(name = "recette_id", nullable = false, foreignKey = @ForeignKey(name = "fk_consultations_recette"))
     private Recette recette;
 
-    /** Null permet un favori depuis une liste, sans ajouter de vue +1 a la recette. */
-    @Column(name = "date_derniere_vue", nullable = true)
+    /** Dernière fois que la personne a regardé la recette (une seule ligne par personne et par recette). */
+    @NotNull(message = "La date de la vue est obligatoire.")
+    @Column(name = "date_derniere_vue", nullable = false)
     @ToString.Include
     private Instant dateDerniereVue;
 
-    @Column(name = "favori", nullable = false)
-    @ToString.Include
-    private boolean favori;
-
-    /** À appeler lors d'une vraie vue, pas lors d'un simple changement de favori. */
+    /** Première vue ou retour sur la recette : seule la date change. */
     public void enregistrerVue() {
         dateDerniereVue = Instant.now();
     }

@@ -53,9 +53,13 @@ public class RecetteController extends CrudControllerSupport<Recette, Long, Rece
         return ResponseEntity.noContent().build();
     }
 
+    /** Toutes les recettes visibles, ou celles d'un auteur (?auteurId= ; « mes recettes » : mon id). */
     @GetMapping
-    public ResponseEntity<PagedModel<RecetteResumeDto>> getAll(@ParameterObject Pageable pageable) {
-        return ResponseEntity.ok(new PagedModel<>(service.findAll(triable(pageable, RecetteResumeDto.class)).map(recetteMapper::toResumeDto)));
+    public ResponseEntity<PagedModel<RecetteResumeDto>> getAll(@RequestParam(required = false) Long auteurId,
+            @ParameterObject Pageable pageable) {
+        var tri = triable(pageable, RecetteResumeDto.class);
+        var page = auteurId == null ? service.findAll(tri) : recettes.findByAuteur(auteurId, tri);
+        return ResponseEntity.ok(new PagedModel<>(page.map(recetteMapper::toResumeDto)));
     }
 
     @GetMapping("{id}/")

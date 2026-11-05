@@ -7,6 +7,7 @@ import cdad.projet.recettecuisine.service.commons.exceptions.ContentTooLargeExce
 import cdad.projet.recettecuisine.service.commons.exceptions.ForbiddenException;
 import cdad.projet.recettecuisine.service.commons.exceptions.KnownConflict;
 import cdad.projet.recettecuisine.service.commons.exceptions.NotFoundException;
+import cdad.projet.recettecuisine.service.commons.exceptions.NotImplementedException;
 
 import jakarta.persistence.LockTimeoutException;
 import jakarta.persistence.OptimisticLockException;
@@ -42,7 +43,7 @@ import static cdad.projet.recettecuisine.api.erreurs.ApiProblemResponses.*;
 
 /**
  * Traduit toutes les erreurs en ProblemDetail (JSON standard des erreurs), rangées par origine :
- * 1. saisie du client (400), 2. règles métier (400, 403, 404, 409, 413), 3. authentification (401, 403),
+ * 1. saisie du client (400), 2. règles métier (400, 403, 404, 409, 413, 501), 3. authentification (401, 403),
  * 4. base de données (400, 409) et erreurs de Spring, 5. tout le reste (500).
  * Le client ne reçoit que des messages écrits pour lui ; les détails techniques restent dans les logs.
  * Sécurité : 401/403/500 gardent un message générique (on ne dit pas pourquoi l'accès échoue).
@@ -110,6 +111,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             case NotFoundException ignored -> HttpStatus.NOT_FOUND;
             case ConflictException ignored -> HttpStatus.CONFLICT;
             case ContentTooLargeException ignored -> HttpStatus.CONTENT_TOO_LARGE;
+            case NotImplementedException ignored -> HttpStatus.NOT_IMPLEMENTED;
         };
         if (error.getCause() != null) log.warn("Erreur métier : {}", error.getMessage(), error);
         return reply(status, error.getMessage());

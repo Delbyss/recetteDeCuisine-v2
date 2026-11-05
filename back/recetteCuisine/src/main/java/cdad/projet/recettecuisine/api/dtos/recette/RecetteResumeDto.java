@@ -37,6 +37,15 @@ public class RecetteResumeDto extends DtoBase {
     private Integer portions;
     @CopieContraintes.Include(sourceField = "auteur", only = {NotNull.class})
     private Long auteurId;
+
+    /** Pseudo et image de l'auteur : affichage « par Bob » sans un appel par recette. */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @CopieContraintes.Exclude
+    private String auteurPseudo;
+
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @CopieContraintes.Exclude
+    private Long auteurImgId;
     @CopieContraintes.Include(sourceField = "img", only = {NotNull.class})
     private Long imgId;
 }
@@ -44,7 +53,7 @@ public class RecetteResumeDto extends DtoBase {
 /*
 ================ RAPPORT DE COPIE ================
 Source : cdad.projet.recettecuisine.persistance.entities.recette.Recette
-Compilation : 05/11/2026 13:40:14
+Compilation : 05/11/2026 14:29:57
 
 --- ATTRIBUTS SOURCE NON PRIS EN COMPTE PAR LA COPIE ---
     Integer preparationMinutes
@@ -58,8 +67,10 @@ Compilation : 05/11/2026 13:40:14
     List<Avis> avis
     List<Consultation> consultations
     List<Commentaire> commentaires
+    List<Favori> favoris
 
 --- NOUVEAUX ATTRIBUTS DTO SANS CORRESPONDANCE SOURCE ---
-    (aucun)
+    String auteurPseudo
+    Long auteurImgId
 ============== FIN DU RAPPORT ===================
 */

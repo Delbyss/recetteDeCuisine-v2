@@ -28,6 +28,12 @@ spring:
   liquibase:
     enabled: false
 
+  data:
+    web:
+      pageable:
+        # Au-delà, Spring ramène à 100 : pas de page géante à la demande.
+        max-page-size: 100
+
   servlet:
     multipart:
       # Filet de sécurité un peu au-dessus de app.images.max-size : la vraie limite et son message sont dans ImgServiceImpl.

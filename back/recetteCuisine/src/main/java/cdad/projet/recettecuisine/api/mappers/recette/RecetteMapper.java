@@ -109,6 +109,8 @@ public interface RecetteMapper extends EntityDtoMapper<Recette, RecetteEcritureD
     @Target(ElementType.METHOD)
     @Retention(RetentionPolicy.CLASS)
     @Mapping(target = "auteurId", source = "auteur", qualifiedByName = "identifier")
+    @Mapping(target = "auteurPseudo", source = "auteur.pseudo")
+    @Mapping(target = "auteurImgId", source = "auteur.img", qualifiedByName = "identifier")
     @Mapping(target = "imgId", source = "img", qualifiedByName = "identifier")
     @interface RelationsSortie {}
 
