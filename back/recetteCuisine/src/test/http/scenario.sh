@@ -40,18 +40,23 @@ req "B met des étapes dans la publique de A" 403 PATCH /recettes/$RPUB/ "$TB" '
 req "route /etapes/ retirée" 404 GET /etapes/ "$TA"; echo "    $(echo "$R" | jq -r .detail)"
 req "route /ingredients/ retirée" 404 GET /ingredients/ "$TA"
 req "route /ustensiles/ retirée" 404 GET /ustensiles/ "$TA"
-echo "--- Tags"
+echo "--- Tags (créés et supprimés par les recettes ; l'API ne fait que les lire)"
 TAG="PÂTE_feuilletée$N"
-req "créer tag $TAG" 201 POST /tags/ "$TA" "{\"nom\":\"$TAG\"}"; TG=$(echo "$R" | jq -r .id); echo "    nom enregistré : $(echo "$R" | jq -r .nom)"
-req "même tag autre casse" 200 POST /tags/ "$TB" "{\"nom\":\"pâte_FEUILLETÉE$N\"}"; echo "    même id ? $([ "$(echo "$R" | jq -r .id)" = "$TG" ] && echo oui || echo non)"
-req "tag que des chiffres" 400 POST /tags/ "$TA" '{"nom":"123"}'
-req "tag avec espace" 400 POST /tags/ "$TA" '{"nom":"a b"}'
-req "tag sans recette invisible" 404 GET /tags/$TG/ "$TA"
-req "A met le tag sur sa privée" 200 PATCH /recettes/$RPRIV/ "$TA" "{\"tags\":[\"$TAG\"]}"
+uri() { jq -rn --arg t "$1" '$t|@uri'; }
+req "créer un tag seul (route retirée)" 405 POST /tags/ "$TA" "{\"nom\":\"$TAG\"}"
+req "A met le tag sur sa privée" 200 PATCH /recettes/$RPRIV/ "$TA" "{\"tags\":[\" $TAG \"]}"; TG=$(echo "$R" | jq -r '.tags[0].id'); echo "    nom enregistré : $(echo "$R" | jq -r '.tags[0].nom')"
 req "visiteur ne voit pas le tag (recette privée)" 404 GET /tags/$TG/ ""
-req "A voit le tag" 200 GET /tags/$TG/ "$TA"
-req "A met le tag sur sa publique" 200 PATCH /recettes/$RPUB/ "$TA" "{\"tags\":[\"$TAG\"]}"
-req "visiteur voit le tag" 200 GET /tags/$TG/ ""
+req "A voit le tag" 200 GET /tags/$TG/ "$TA"; echo "    nombreRecettesPubliques=$(echo "$R" | jq .nombreRecettesPubliques) (attendu 0)"
+req "A met le même tag (autre casse) sur sa publique" 200 PATCH /recettes/$RPUB/ "$TA" "{\"tags\":[\"pâte_FEUILLETÉE$N\"]}"; echo "    même id ? $([ "$(echo "$R" | jq -r '.tags[0].id')" = "$TG" ] && echo oui || echo non)"
+req "visiteur voit le tag" 200 GET /tags/$TG/ ""; echo "    nombreRecettesPubliques=$(echo "$R" | jq .nombreRecettesPubliques) (attendu 1)"
+req "tag que des chiffres (2e de la liste)" 400 PATCH /recettes/$RPRIV/ "$TA" '{"tags":["correct","123"]}'; echo "    $(echo "$R" | jq -c .errors) (champ attendu tags[1])"
+req "tag avec espace" 400 PATCH /recettes/$RPRIV/ "$TA" '{"tags":["a b"]}'
+req "autocomplétion (début, casse, _ littéral)" 200 GET "/tags/?nom=$(uri "pâte_f")" ""; echo "    noms : $(echo "$R" | jq -c '[.content[].nom]')"
+req "autocomplétion « % » (pas un joker)" 200 GET "/tags/?nom=%25" ""; echo "    nombre : $(echo "$R" | jq .page.totalElements) (attendu 0)"
+req "tags les plus utilisés" 200 GET "/tags/?size=3" ""; echo "    $(echo "$R" | jq -c '[.content[] | "\(.nom):\(.nombreRecettesPubliques)"]')"
+req "recettes du tag (visiteur)" 200 GET "/recettes/?tag=$(uri "pâte_feuilletée$N")" ""; echo "    ids : $(echo "$R" | jq -c '[.content[].id]') (attendu [$RPUB])"
+req "recettes du tag (A)" 200 GET "/recettes/?tag=$(uri "$TAG")" "$TA"; echo "    ids : $(echo "$R" | jq -c '[.content[].id] | sort') (attendu $RPUB et $RPRIV)"
+req "recettes d'un tag inconnu" 200 GET "/recettes/?tag=inconnu$N" ""; echo "    nombre : $(echo "$R" | jq .page.totalElements) (attendu 0)"
 echo "--- Avis (/recettes/{id}/avis/)"
 AV=/recettes/$RPUB/avis
 req "A avis sur sa recette" 403 POST $AV/ "$TA" '{"etoiles":5,"texte":"Moi"}'
@@ -98,7 +103,7 @@ req "B supprime via une autre recette" 404 DELETE /recettes/$RPRIV/commentaires/
 req "B supprime son commentaire" 204 DELETE $CO/$CB/ "$TB"
 req "visiteur lit la discussion" 200 GET $CO/ ""; echo "    $(echo "$R" | jq -c '[.content[] | {texte, supprime}]')"
 echo "--- Consultations (privées)"
-req "B regarde la publique de A" 204 POST /recettes/$RPUB/vue/ "$TB"
+req "B regarde la publique de A" 200 POST /recettes/$RPUB/vue/ "$TB"
 req "B lit sa consultation" 200 GET /consultations/$RPUB/ "$TB"
 req "A n'a pas de consultation de cette recette" 404 GET /consultations/$RPUB/ "$TA"
 req "historique de A" 200 GET "/consultations/?size=100" "$TA"; echo "    consultations de B vues par A : $(echo "$R" | jq "[.content[] | select(.personneId == $IB)] | length") (attendu 0)"
@@ -136,6 +141,9 @@ req "A lit sa privée" 200 GET /recettes/$RPRIV/ "$TA"; V=$(echo "$R" | jq .vers
 req "PATCH avec la bonne version" 200 PATCH /recettes/$RPRIV/ "$TA" "{\"titre\":\"Version ok\",\"version\":$V}"
 req "PATCH avec l'ancienne version" 409 PATCH /recettes/$RPRIV/ "$TA" "{\"titre\":\"Écrasée\",\"version\":$V}"; echo "    $(echo "$R" | jq -r .detail)"
 req "PUT avec l'ancienne version" 409 PUT /recettes/$RPRIV/ "$TA" "{\"titre\":\"Écrasée\",\"categorie\":\"PLAT\",\"etat\":\"PRIVE\",\"portions\":2,\"version\":$V}"
+req "A relit sa privée" 200 GET /recettes/$RPRIV/ "$TA"; V=$(echo "$R" | jq .version)
+req "PATCH des ingrédients seuls" 200 PATCH /recettes/$RPRIV/ "$TA" "{\"ingredients\":[{\"texte\":\"Sel\"}],\"version\":$V}"; echo "    version $V -> $(echo "$R" | jq .version) (doit changer)"
+req "ancien onglet : ingrédients avec l'ancienne version" 409 PATCH /recettes/$RPRIV/ "$TA" "{\"ingredients\":[{\"texte\":\"Poivre\"}],\"version\":$V}"
 req "B avec une vieille version sur la recette de A" 404 PATCH /recettes/$RPRIV/ "$TB" '{"titre":"Piratée","version":0}'
 echo "--- Limites des listes"
 ONZE=$(jq -nc --arg n "$N" '[range(1;12) | "lim\($n)_\(.)"]')
@@ -152,7 +160,9 @@ req "PATCH titre seul (listes inchangées)" 200 PATCH /recettes/$RC/ "$TA" '{"ti
 req "PATCH étapes seules (ordres échangés)" 200 PATCH /recettes/$RC/ "$TA" '{"etapes":[{"ordre":2,"texte":"Mélanger"},{"ordre":1,"texte":"Préchauffer"}]}'; echo "    $(cnt)"
 req "PUT complet" 200 PUT /recettes/$RC/ "$TA" '{"titre":"Complète 3","categorie":"DESSERT","etat":"PRIVE","portions":4,"ingredients":[{"texte":"Sucre"}],"etapes":[{"ordre":1,"texte":"Tout"}],"ustensiles":[]}'; echo "    $(cnt)"
 req "POST complète avec tags (doublon de casse)" 201 POST /recettes/ "$TA" "{\"titre\":\"Taguée\",\"categorie\":\"DESSERT\",\"etat\":\"PRIVE\",\"portions\":2,\"tags\":[\"DESSERT$N\",\"dessert$N\",\"chocolat$N\"]}"; RT=$(echo "$R" | jq -r .id); echo "    $(cnt)"
-req "PATCH tags remplacés" 200 PATCH /recettes/$RT/ "$TA" "{\"tags\":[\"Chocolat$N\",\"vanille$N\"]}"; echo "    $(cnt)"
+TDES=$(echo "$R" | jq -r '.tags[0].id'); TCHO=$(echo "$R" | jq -r '.tags[1].id')
+req "PATCH tags remplacés" 200 PATCH /recettes/$RT/ "$TA" "{\"tags\":[\"Chocolat$N\",\"vanille$N\"]}"; echo "    $(cnt) ; chocolat garde son id ? $([ "$(echo "$R" | jq -r '.tags[0].id')" = "$TCHO" ] && echo oui || echo non)"
+req "tag retiré et plus utilisé : supprimé" 404 GET /tags/$TDES/ "$TA"
 req "PATCH titre seul garde les tags" 200 PATCH /recettes/$RT/ "$TA" '{"titre":"Taguée 2"}'; echo "    $(cnt)"
 req "PATCH tag invalide" 400 PATCH /recettes/$RT/ "$TA" '{"tags":["a b"]}'
 req "GET après tag invalide (rien changé)" 200 GET /recettes/$RT/ "$TA"; echo "    $(cnt)"
@@ -166,6 +176,7 @@ req "B modifie le profil de A" 403 PATCH /personnes/$IA/ "$TB" '{"pseudo":"pirat
 req "suppression de compte (route retirée)" 405 DELETE /personnes/$IA/ "$TA"
 req "A modifie son profil" 200 PATCH /personnes/$IA/ "$TA" "{\"pseudo\":\"a2$N\"}"
 req "A prend le pseudo de B (autre casse)" 409 PATCH /personnes/$IA/ "$TA" "{\"pseudo\":\"B$N\"}"; echo "    $(echo "$R" | jq -r .detail)"
+req "inscription avec le pseudo de B entouré d'espaces" 409 POST /personnes/ "" "{\"pseudo\":\"  b$N \",\"adresseMail\":\"clone$N@test.fr\",\"motDePasse\":\"motdepasse123\"}"
 req "inscription avec le pseudo de B" 409 POST /personnes/ "" "{\"pseudo\":\"b$N\",\"adresseMail\":\"clone$N@test.fr\",\"motDePasse\":\"motdepasse123\"}"
 req "A change son mail" 501 PATCH /personnes/$IA/ "$TA" "{\"adresseMail\":\"autre$N@test.fr\"}"; echo "    $(echo "$R" | jq -r .detail)"
 req "A renvoie son mail inchangé (autre casse)" 200 PATCH /personnes/$IA/ "$TA" "{\"adresseMail\":\"A$N@test.fr\"}"
@@ -235,12 +246,14 @@ vues "au départ" 0
 req "visiteur signale une vue" 401 POST /recettes/$RI/vue/ ""
 req "A regarde sa propre recette" 403 POST /recettes/$RI/vue/ "$TA"
 req "B regarde la privée de A" 404 POST /recettes/$RPRIV/vue/ "$TB"
-req "B regarde la recette" 204 POST /recettes/$RI/vue/ "$TB"
+req "B regarde la recette" 200 POST /recettes/$RI/vue/ "$TB"
 vues "après B" 1
-req "B regarde encore" 204 POST /recettes/$RI/vue/ "$TB"
+req "B regarde encore (pas une erreur)" 200 POST /recettes/$RI/vue/ "$TB"
 vues "B revient (une seule fois par personne)" 1
 req "login C" 200 POST /auth/login/ "" "{\"adresseMail\":\"c$N@test.fr\",\"motDePasse\":\"motdepasse123\"}"; TC=$(echo "$R" | jq -r .accessToken)
-req "C regarde la recette" 204 POST /recettes/$RI/vue/ "$TC"
+VUES=$(for i in 1 2; do curl -s -o /dev/null -w '%{http_code}\n' -X POST "$B/recettes/$RI/vue/" -H "Authorization: Bearer $TC" & done; wait)
+VUES=$(echo $VUES)
+if [ "$VUES" = "200 200" ]; then OK=$((OK+1)); echo "OK  $VUES C regarde deux fois en même temps"; else KO=$((KO+1)); echo "KO  $VUES (attendu 200 200) C regarde deux fois en même temps"; fi
 vues "après C" 2
 req "liste des recettes" 200 GET "/recettes/?size=100&sort=id,desc" ""; echo "    nombreVues dans la liste : $(echo "$R" | jq "[.content[] | select(.id == $RI) | .nombreVues][0]") (attendu 2)"
 echo "=== $OK OK, $KO KO"

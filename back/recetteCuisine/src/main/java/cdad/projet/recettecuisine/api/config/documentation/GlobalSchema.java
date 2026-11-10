@@ -1,4 +1,4 @@
-package cdad.projet.recettecuisine.api.config.openapi;
+package cdad.projet.recettecuisine.api.config.documentation;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.annotation.ElementType;

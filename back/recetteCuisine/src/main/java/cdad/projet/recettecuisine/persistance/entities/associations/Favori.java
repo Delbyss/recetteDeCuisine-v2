@@ -1,6 +1,7 @@
 package cdad.projet.recettecuisine.persistance.entities.associations;
 
 import cdad.projet.recettecuisine.persistance.commons.BaseCompositePersistable;
+import cdad.projet.recettecuisine.persistance.commons.Horodatage;
 import cdad.projet.recettecuisine.persistance.commons.CompositeId2Long;
 import cdad.projet.recettecuisine.persistance.entities.Personne;
 import cdad.projet.recettecuisine.persistance.entities.recette.Recette;
@@ -43,6 +44,6 @@ public class Favori extends BaseCompositePersistable<CompositeId2Long> {
 
     @PrePersist
     private void avantCreation() {
-        dateAjout = Instant.now();
+        dateAjout = Horodatage.maintenant();
     }
 }

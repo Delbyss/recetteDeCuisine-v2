@@ -1,10 +1,11 @@
 package cdad.projet.recettecuisine.persistance.entities.recette;
 
+import cdad.projet.recettecuisine.persistance.commons.Contraintes;
 import cdad.projet.recettecuisine.persistance.commons.BaseAbstractPersistable;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
@@ -30,8 +31,9 @@ public class Etape extends BaseAbstractPersistable<Long> {
 
     private static final int TEXTE_MAX_LENGTH = 2000;
 
-    @NotBlank(message = "Le texte de l'étape est obligatoire.")
-    @Size(max = TEXTE_MAX_LENGTH, message = "Le texte de l'étape ne doit pas dépasser " + TEXTE_MAX_LENGTH + " caractères.")
+    @NotNull(message = "Le texte de l'étape est obligatoire.")
+    @Size(min = 1, max = TEXTE_MAX_LENGTH, message = "Le texte de l'étape ne doit pas dépasser " + TEXTE_MAX_LENGTH + " caractères.")
+    @Pattern(regexp = Contraintes.PLUSIEURS_LIGNES, message = "Le texte de l'étape ne doit pas être vide.")
     @Column(name = "texte", length = TEXTE_MAX_LENGTH, nullable = false)
     @ToString.Include
     private String texte;

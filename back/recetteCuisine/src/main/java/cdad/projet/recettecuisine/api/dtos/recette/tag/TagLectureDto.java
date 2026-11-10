@@ -6,12 +6,15 @@ import cdad.projet.recettecuisine.utils.copiecontraintes.CopieContraintes;
 import lombok.Getter;
 import lombok.Setter;
 
-/** Réponse de l’API. */
+/** Réponse de l’API (liste des tags et tags d'une recette). */
 @Getter
 @Setter
 @CopieContraintes(Tag.class)
 public class TagLectureDto extends DtoBase {
     private String nom;
+
+    /** Nombre de recettes publiques qui utilisent ce tag (calculé, voir Tag). */
+    private long nombreRecettesPubliques;
 }
 
 /*

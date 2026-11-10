@@ -1,6 +1,7 @@
 package cdad.projet.recettecuisine.persistance.entities.associations;
 
 import cdad.projet.recettecuisine.persistance.commons.BaseAbstractPersistable;
+import cdad.projet.recettecuisine.persistance.commons.Horodatage;
 import cdad.projet.recettecuisine.persistance.entities.Personne;
 import cdad.projet.recettecuisine.persistance.entities.recette.Recette;
 import jakarta.persistence.*;
@@ -39,7 +40,7 @@ public class Commentaire extends BaseAbstractPersistable<Long> {
     private static final int TEXTE_MAX_LENGTH = 2000;
 
     /** Null seulement une fois le commentaire supprimé. */
-    @Size(max = TEXTE_MAX_LENGTH, message = "Le commentaire ne doit pas dépasser " + TEXTE_MAX_LENGTH + " caractères.")
+    @Size(min = 1, max = TEXTE_MAX_LENGTH, message = "Le commentaire ne doit pas dépasser " + TEXTE_MAX_LENGTH + " caractères.")
     @Column(name = "texte", length = TEXTE_MAX_LENGTH, nullable = true)
     @ToString.Include
     private String texte;
@@ -68,6 +69,6 @@ public class Commentaire extends BaseAbstractPersistable<Long> {
 
     @PrePersist
     private void avantCreation() {
-        dateCommentaire = Instant.now();
+        dateCommentaire = Horodatage.maintenant();
     }
 }

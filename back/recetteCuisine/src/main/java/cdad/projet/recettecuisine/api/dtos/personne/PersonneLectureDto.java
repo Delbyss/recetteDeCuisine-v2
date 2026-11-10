@@ -1,9 +1,9 @@
 package cdad.projet.recettecuisine.api.dtos.personne;
 
+import cdad.projet.recettecuisine.api.dtos.commons.IdPlausible;
 import cdad.projet.recettecuisine.api.dtos.commons.DtoBase;
 import cdad.projet.recettecuisine.persistance.entities.Personne;
 import cdad.projet.recettecuisine.utils.copiecontraintes.CopieContraintes;
-import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
@@ -15,7 +15,7 @@ import lombok.Setter;
 public class PersonneLectureDto extends DtoBase {
     private String pseudo;
 
-    @Positive(message = "L'identifiant de l'image doit être positif.")
+    @IdPlausible
     @CopieContraintes.Include(sourceField = "img", only = {NotNull.class})
     private Long imgId;
 }

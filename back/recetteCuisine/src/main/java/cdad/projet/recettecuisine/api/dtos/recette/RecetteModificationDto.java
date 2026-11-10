@@ -1,16 +1,15 @@
 package cdad.projet.recettecuisine.api.dtos.recette;
 
+import cdad.projet.recettecuisine.api.dtos.commons.IdPlausible;
 import cdad.projet.recettecuisine.api.dtos.commons.DtoBase;
 import cdad.projet.recettecuisine.persistance.entities.recette.Recette;
+import cdad.projet.recettecuisine.persistance.entities.recette.Tag;
 import cdad.projet.recettecuisine.persistance.enums.Categorie;
 import cdad.projet.recettecuisine.persistance.enums.EtatRecette;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
 import cdad.projet.recettecuisine.utils.copiecontraintes.CopieContraintes;
-import cdad.projet.recettecuisine.api.config.openapi.GlobalSchema;
+import cdad.projet.recettecuisine.api.config.documentation.GlobalSchema;
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.Positive;
-import jakarta.validation.Valid;
 import java.util.List;
 import lombok.Getter;
 import lombok.Setter;
@@ -40,32 +39,17 @@ public class RecetteModificationDto extends DtoBase implements RecetteContenuDto
 
     private String conseils;
 
-    @Positive(message = "L'identifiant de l'image doit être positif.")
+    @IdPlausible
     @CopieContraintes.Include(sourceField = "img", only = {NotNull.class})
     private Long imgId;
 
-    @Valid
-    @CopieContraintes.Exclude
-    @Size(max = Recette.MAX_INGREDIENTS, message = "Pas plus de " + Recette.MAX_INGREDIENTS + " ingrédients par recette.")
-    @NotNull(message = "Les ingrédients doivent être un tableau, éventuellement vide.")
-    private List<@NotNull(message = "Un ingrédient ne peut pas être nul.") IngredientRecetteDto> ingredients;
+    private List<IngredientRecetteDto> ingredients;
 
-    @Valid
-    @CopieContraintes.Exclude
-    @Size(max = Recette.MAX_ETAPES, message = "Pas plus de " + Recette.MAX_ETAPES + " étapes par recette.")
-    @NotNull(message = "Les étapes doivent être un tableau, éventuellement vide.")
-    private List<@NotNull(message = "Une étape ne peut pas être nulle.") EtapeRecetteDto> etapes;
+    private List<EtapeRecetteDto> etapes;
 
-    @Valid
-    @CopieContraintes.Exclude
-    @Size(max = Recette.MAX_USTENSILES, message = "Pas plus de " + Recette.MAX_USTENSILES + " ustensiles par recette.")
-    @NotNull(message = "Les ustensiles doivent être un tableau, éventuellement vide.")
-    private List<@NotNull(message = "Un ustensile ne peut pas être nul.") UstensileRecetteDto> ustensiles;
+    private List<UstensileRecetteDto> ustensiles;
 
-    @CopieContraintes.Exclude
-    @Size(max = Recette.MAX_TAGS, message = "Pas plus de " + Recette.MAX_TAGS + " tags par recette.")
-    @NotNull(message = "Les tags doivent être un tableau, éventuellement vide.")
-    private List<@NotNull(message = "Un tag ne peut pas être nul.") String> tags;
+    private List<@CopieContraintes.Include(source = Tag.class, sourceField = "nom") String> tags;
 }
 
 /*

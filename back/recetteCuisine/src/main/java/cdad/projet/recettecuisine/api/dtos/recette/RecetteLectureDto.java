@@ -1,12 +1,12 @@
 package cdad.projet.recettecuisine.api.dtos.recette;
 
+import cdad.projet.recettecuisine.api.dtos.commons.IdPlausible;
 import cdad.projet.recettecuisine.api.dtos.commons.DtoBase;
 import cdad.projet.recettecuisine.api.dtos.recette.tag.TagLectureDto;
 import cdad.projet.recettecuisine.persistance.entities.recette.Recette;
 import cdad.projet.recettecuisine.persistance.enums.Categorie;
 import cdad.projet.recettecuisine.persistance.enums.EtatRecette;
 import cdad.projet.recettecuisine.utils.copiecontraintes.CopieContraintes;
-import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.NotNull;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.Instant;
@@ -37,7 +37,7 @@ public class RecetteLectureDto extends DtoBase {
 
     private String conseils;
 
-    @Positive(message = "L'identifiant de l'auteur doit être positif.")
+    @IdPlausible
     @CopieContraintes.Include(sourceField = "auteur", only = {NotNull.class})
     private Long auteurId;
 
@@ -50,20 +50,16 @@ public class RecetteLectureDto extends DtoBase {
     @CopieContraintes.Exclude
     private Long auteurImgId;
 
-    @Positive(message = "L'identifiant de l'image doit être positif.")
+    @IdPlausible
     @CopieContraintes.Include(sourceField = "img", only = {NotNull.class})
     private Long imgId;
 
-    @CopieContraintes.Exclude
     private List<IngredientRecetteDto> ingredients;
 
-    @CopieContraintes.Exclude
     private List<EtapeRecetteDto> etapes;
 
-    @CopieContraintes.Exclude
     private List<UstensileRecetteDto> ustensiles;
 
-    @CopieContraintes.Exclude
     private List<TagLectureDto> tags;
 
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)

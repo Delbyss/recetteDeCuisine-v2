@@ -6,6 +6,9 @@ import cdad.projet.recettecuisine.api.mappers.ImgMapper;
 import cdad.projet.recettecuisine.persistance.entities.Img;
 import cdad.projet.recettecuisine.service.img.ImgService;
 
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import java.time.Duration;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
@@ -45,6 +48,8 @@ public class ImgController {
 
     /** Le fichier lui-même (balise <img>) ; mêmes droits que ses informations. Cache privé du navigateur. */
     @GetMapping("{id}/fichier/")
+    @ApiResponse(responseCode = "200", description = "Image (JPEG, PNG…)",
+            content = @Content(mediaType = "image/*", schema = @Schema(type = "string", format = "binary")))
     public ResponseEntity<byte[]> fichier(@PathVariable Long id) {
         var fichier = images.lireFichier(id);
         return ResponseEntity.ok()

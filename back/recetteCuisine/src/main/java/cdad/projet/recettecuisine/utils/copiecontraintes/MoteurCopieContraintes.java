@@ -24,6 +24,9 @@ import org.objectweb.asm.tree.*;
  *   <li>trouve la propriété source ({@link #selection}, {@link #source}) ;</li>
  *   <li>réunit ses contraintes (attribut + getters de toute la hiérarchie), filtrées et non redéfinies
  *       localement ({@link #contraintesACopier}) ;</li>
+ *   <li>fait de même pour les contraintes des éléments ({@code List<@NotNull X>}, {@link #contraintesElements}) ;</li>
+ *   <li>compare les types ({@link #correspondance}) : un DTO copié depuis le type source reçoit {@code @Valid}
+ *       ({@link #validesAAjouter}) ;</li>
  *   <li>les clone sur l'attribut du DTO, ou à défaut sur son getter, puis pose {@link MarqueurMembreCopie}.</li>
  * </ol>
  * Pose enfin {@link TamponCopieDto} sur la classe. Toute incohérence lève {@link IllegalArgumentException}.
@@ -34,13 +37,21 @@ import org.objectweb.asm.tree.*;
  */
 public final class MoteurCopieContraintes {
     /** À incrémenter quand le format de la copie change : les anciens DTO copiés sont alors refusés au démarrage. */
-    static final int VERSION = 6;
+    static final int VERSION = 8;
     static final String CONFIGURATION = Type.getDescriptor(CopieContraintes.class);
     static final String EXCLUDE = Type.getDescriptor(CopieContraintes.Exclude.class);
     static final String INCLUDE = Type.getDescriptor(CopieContraintes.Include.class);
     static final String TAMPON_DTO = Type.getDescriptor(TamponCopieDto.class);
     static final String MARQUEUR_MEMBRE = Type.getDescriptor(MarqueurMembreCopie.class);
     static final String CONSTRAINT = "Ljakarta/validation/Constraint;";
+    static final String VALID = "Ljakarta/validation/Valid;";
+    /** Contraintes standard ({@code @Size}, {@code @NotNull}…) : valables aussi entre un type et son DTO copié. */
+    private static final String STANDARD_CONSTRAINTS = "Ljakarta/validation/constraints/";
+    /** Règles d'un conteneur, valables quel que soit le type de ses éléments ({@code List<RecetteTag>} vers {@code List<String>}). */
+    private static final Set<String> CONTAINER_CONSTRAINTS = Set.of("Ljakarta/validation/constraints/NotNull;",
+            "Ljakarta/validation/constraints/Null;", "Ljakarta/validation/constraints/Size;", "Ljakarta/validation/constraints/NotEmpty;");
+    /** Chemin ASM fait seulement d'arguments génériques ({@code 0;}, {@code 1;0;}) : un élément au sens de Bean Validation. */
+    private static final java.util.regex.Pattern ELEMENT = java.util.regex.Pattern.compile("(\\d+;)+");
     private static final String REPEATABLE = "Ljava/lang/annotation/Repeatable;";
     /** Seules contraintes transférables entre types différents (ex. relation {@code Recette} vers {@code Long}). */
     private static final Set<String> UNIVERSAL_CONSTRAINTS = Set.of(
@@ -48,6 +59,8 @@ public final class MoteurCopieContraintes {
     private final Function<String, byte[]> reader;
     /** Classes déjà lues pendant une copie, par nom interne ; vidé à chaque {@link #copier}. */
     private final Map<String, ClassNode> cache = new HashMap<>();
+    /** Propriétés des classes nommées par {@code Include(source = …)} ; vidé à chaque {@link #copier}. */
+    private final Map<String, Map<String, ProprieteBean>> proprietesIncluses = new HashMap<>();
 
     /** @param reader donne le bytecode d'une classe à partir de son nom interne ({@code cdad/.../Recette}) */
     public MoteurCopieContraintes(Function<String, byte[]> reader) { this.reader = Objects.requireNonNull(reader); }
@@ -72,16 +85,18 @@ public final class MoteurCopieContraintes {
      */
     public Resultat copier(byte[] original) {
         cache.clear();
+        proprietesIncluses.clear();
         ClassNode dto = read(original);
         AnnotationNode configuration = find(dto.visibleAnnotations, CONFIGURATION);
         if (configuration == null) return new Resultat(original, List.of(), List.of(), List.of(), List.of());
         if ((dto.access & Opcodes.ACC_RECORD) != 0) throw erreur("Le DTO doit être une classe mutable : " + dto.name);
         List<Type> sourceTypes = types(configuration, "value", List.of());
-        if (sourceTypes.isEmpty()) throw erreur("Aucune source pour " + dto.name);
-        boolean explicitOnly = Boolean.TRUE.equals(value(configuration, "onlyExplicitlyIncluded"));
+        // Sans classe source, seuls les Include qui nomment leur classe (source = …) copient quelque chose.
+        boolean explicitOnly = sourceTypes.isEmpty() || Boolean.TRUE.equals(value(configuration, "onlyExplicitlyIncluded"));
 
         Map<String, byte[]> empreinte = new TreeMap<>();
         Map<String, ProprieteBean> sources = proprietesSources(sourceTypes, empreinte);
+        for (String incluse : sourcesIncluses(dto)) collect(incluse, Map.of(), new LinkedHashMap<>(), empreinte);
         // Les propriétés héritées appartiennent déjà au contrat du DTO. Leur parent partagé
         // conserve ses propres annotations : ne jamais le modifier selon l'entité d'un enfant.
         Map<String, ProprieteBean> heritees = new LinkedHashMap<>();
@@ -97,9 +112,13 @@ public final class MoteurCopieContraintes {
             if (propres.containsKey(heritee.nom)) continue; // getter redéfini dans le DTO : traité avec les propriétés propres
             Selection selection = selection(heritee, explicitOnly);
             ProprieteBean source = source(sources, selection, dto.name, heritee.nom);
-            if (source != null) declared.add(selection.sourceField());
-            else if (heritee.attribut != null) added.add(display(heritee.signature) + " " + heritee.nom);
+            if (source != null && selection.principale()) declared.add(selection.sourceField());
+            else if (source == null && heritee.attribut != null) added.add(display(heritee.signature) + " " + heritee.nom);
             if (source != null && selection.enabled()) verifierHerite(dto, heritee, source, selection);
+            if (!selectionsElements(heritee).isEmpty()) {
+                throw erreur("Include sur un élément de l'attribut hérité " + simple(heritee.proprietaire()) + "." + heritee.nom
+                        + " : le parent partagé n'est jamais modifié. Redéclarer l'attribut dans " + simple(dto.name) + ".");
+            }
         }
         for (ProprieteBean propre : propres.values()) {
             if (propre.attribut != null && heritees.containsKey(propre.nom)) {
@@ -107,19 +126,41 @@ public final class MoteurCopieContraintes {
             }
             Selection selection = selection(propre, explicitOnly);
             ProprieteBean source = source(sources, selection, dto.name, propre.nom);
+            Map<String, Selection> inclus = selectionsElements(propre);
             if (source == null) {
                 // Un getter seul (propriété calculée) sans correspondance n'est pas un attribut : rien à signaler.
                 if (propre.attribut != null || heritees.containsKey(propre.nom)) added.add(display(propre.signature) + " " + propre.nom);
-                continue;
+            } else if (selection.principale()) declared.add(selection.sourceField());
+            if (selection.exclu() && !inclus.isEmpty()) {
+                throw erreur("Exclude et Include sur un élément contradictoires pour " + dto.name + "." + propre.nom + " : n'en garder qu'un.");
             }
-            declared.add(selection.sourceField());
-            if (!selection.enabled()) continue;
-            List<AnnotationSource> selected = contraintesACopier(propre, source, selection);
-            verifierType(dto.name, propre.nom, propre.signature, source, selection, selected);
+            List<AnnotationSource> selected = List.of();
+            List<AnnotationSource> elements = new ArrayList<>();
+            List<String> valides = new ArrayList<>();
+            if (source != null && selection.enabled()) {
+                Correspondance lien = correspondance(source.signature, propre.signature);
+                selected = contraintesACopier(propre, source, selection);
+                // Un élément qui porte son propre Include ne reçoit pas les contraintes d'élément de la propriété source.
+                if (lien.compatible()) contraintesElements(propre, source, selection).stream().filter(a -> !inclus.containsKey(chemin(a))).forEach(elements::add);
+                verifierType(dto.name, propre.nom, propre.signature, source, selection, lien, concat(selected, elements));
+                valides.addAll(validesAAjouter(propre, lien, ""));
+            }
+            for (var inclusion : inclus.entrySet()) {
+                String chemin = inclusion.getKey();
+                String cibleElement = propre.nom + " (élément " + chemin + ")";
+                ProprieteBean origine = source(sources, inclusion.getValue(), dto.name, cibleElement);
+                String type = typeAuChemin(propre.signature, chemin, dto.name + "." + propre.nom);
+                Correspondance lien = correspondance(origine.signature, type);
+                List<AnnotationSource> copiees = contraintesIncluses(propre, chemin, origine, inclusion.getValue());
+                verifierType(dto.name, cibleElement, type, origine, inclusion.getValue(), lien, copiees);
+                elements.addAll(copiees);
+                validesAAjouter(propre, lien, chemin).stream().filter(c -> !valides.contains(c)).forEach(valides::add);
+            }
             Membre cible = propre.attribut != null ? propre.attribut : propre.getters.getLast();
-            poser(cible, selected, expected);
-            if (cible.estGetter() && !selected.isEmpty()) {
-                surGetter.add(cible.libelle() + " : " + noms(selected) + " (" + simple(source.proprietaire()) + "." + source.nom + ")");
+            poser(cible, selected, elements, valides, expected);
+            if (cible.estGetter() && (!selected.isEmpty() || !elements.isEmpty() || !valides.isEmpty())) {
+                String origine = source != null ? simple(source.proprietaire()) + "." + source.nom : "éléments";
+                surGetter.add(cible.libelle() + " : " + noms(selected, elements, valides) + " (" + origine + ")");
             }
         }
         List<String> omitted = sources.values().stream().filter(p -> !declared.contains(p.nom))
@@ -143,8 +184,31 @@ public final class MoteurCopieContraintes {
         Map<String, byte[]> bytes = new TreeMap<>();
         for (Class<?> source : sources) collect(Type.getInternalName(source), Map.of(), new LinkedHashMap<>(), bytes);
         ClassNode target = node(Type.getInternalName(dto));
+        for (String incluse : sourcesIncluses(target)) collect(incluse, Map.of(), new LinkedHashMap<>(), bytes);
         collect(target.superName, parentVariables(target, Map.of()), new LinkedHashMap<>(), bytes);
         return digest(bytes);
+    }
+
+    /** Classes nommées par {@code Include(source = …)} dans le DTO et ses parents, sur un membre ou un élément. */
+    private Set<String> sourcesIncluses(ClassNode dto) {
+        Set<String> result = new TreeSet<>();
+        for (ClassNode type = dto; type != null; type = type.superName == null || type.superName.startsWith("java/") ? null : node(type.superName)) {
+            List<AnnotationNode> includes = new ArrayList<>();
+            for (FieldNode field : type.fields) { includes.addAll(safe(field.visibleAnnotations)); includes.addAll(safe(field.visibleTypeAnnotations)); }
+            for (MethodNode method : type.methods) { includes.addAll(safe(method.visibleAnnotations)); includes.addAll(safe(method.visibleTypeAnnotations)); }
+            includes.stream().filter(a -> a.desc.equals(INCLUDE)).map(a -> classeSource(a)).filter(Objects::nonNull).forEach(result::add);
+        }
+        return result;
+    }
+
+    /** Classe de {@code Include(source = …)}, nom interne, ou {@code null} si absente ({@code void.class}). */
+    private static String classeSource(AnnotationNode include) {
+        return value(include, "source") instanceof Type type && type.getSort() == Type.OBJECT ? type.getInternalName() : null;
+    }
+
+    /** Propriétés d'une classe nommée par {@code Include(source = …)}, mises en cache le temps d'une copie. */
+    private Map<String, ProprieteBean> proprietesDe(String classe) {
+        return proprietesIncluses.computeIfAbsent(classe, c -> proprietesSources(List.of(Type.getObjectType(c)), new TreeMap<>()));
     }
 
     /**
@@ -197,10 +261,23 @@ public final class MoteurCopieContraintes {
      * @param variables valeurs des paramètres génériques de {@code name} (ex. {@code T -> Ljava/lang/Long;})
      */
     private void collect(String name, Map<String, String> variables, Map<String, ProprieteBean> proprietes, Map<String, byte[]> bytes) {
+        collect(name, variables, proprietes, bytes, new HashSet<>());
+    }
+
+    /** @param interfacesVues interfaces déjà lues : une interface implémentée par l'enfant et le parent ne compte qu'une fois */
+    private void collect(String name, Map<String, String> variables, Map<String, ProprieteBean> proprietes, Map<String, byte[]> bytes, Set<String> interfacesVues) {
         if (name == null || name.equals("java/lang/Object") || name.equals("java/lang/Record")) return;
         bytes.put(name, reader.apply(name));
         ClassNode type = node(name);
-        if (type.superName != null) collect(type.superName, parentVariables(type, variables), proprietes, bytes);
+        if (type.superName != null) collect(type.superName, parentVariables(type, variables), proprietes, bytes, interfacesVues);
+        // Bean Validation applique aussi les règles des getters d'interface. Les interfaces du JDK n'en portent pas.
+        List<String> interfaces = shape(type).interfaces();
+        for (int i = 0; i < type.interfaces.size(); i++) {
+            String nom = type.interfaces.get(i);
+            if (nom.startsWith("java/") || !interfacesVues.add(nom)) continue;
+            String signature = i < interfaces.size() ? resolve(interfaces.get(i), variables) : null;
+            collectInterface(nom, signature == null ? Map.of() : variablesDe(node(nom), signature), proprietes, bytes, interfacesVues);
+        }
         for (FieldNode field : type.fields) {
             if (!instance(field)) continue;
             ProprieteBean propriete = proprietes.computeIfAbsent(field.name, ProprieteBean::new);
@@ -217,15 +294,42 @@ public final class MoteurCopieContraintes {
         }
     }
 
+    /**
+     * Getters d'une interface et de ses interfaces parentes. Seuls ceux qui portent une contrainte comptent :
+     * un getter abstrait sans règle ne déclare pas de propriété.
+     */
+    private void collectInterface(String name, Map<String, String> variables, Map<String, ProprieteBean> proprietes, Map<String, byte[]> bytes, Set<String> interfacesVues) {
+        bytes.put(name, reader.apply(name));
+        ClassNode type = node(name);
+        List<String> interfaces = shape(type).interfaces();
+        for (int i = 0; i < type.interfaces.size(); i++) {
+            String nom = type.interfaces.get(i);
+            if (nom.startsWith("java/") || !interfacesVues.add(nom)) continue;
+            String signature = i < interfaces.size() ? resolve(interfaces.get(i), variables) : null;
+            collectInterface(nom, signature == null ? Map.of() : variablesDe(node(nom), signature), proprietes, bytes, interfacesVues);
+        }
+        for (MethodNode method : type.methods) {
+            String nom = GetterBeanValidation.nomPropriete(method);
+            if (nom == null || !porteContrainte(Membre.de(method, name))) continue;
+            ProprieteBean propriete = proprietes.computeIfAbsent(nom, ProprieteBean::new);
+            propriete.getters.add(Membre.de(method, name));
+            if (propriete.signature == null) propriete.signature = resolve(GetterBeanValidation.signatureRetour(method), variables);
+        }
+    }
+
     /** Valeurs des paramètres génériques du parent de {@code type}, vues depuis {@code type}. */
     private Map<String, String> parentVariables(ClassNode type, Map<String, String> variables) {
-        var result = new LinkedHashMap<String, String>();
         Shape shape = shape(type);
-        if (shape.parent() != null && type.superName != null) {
-            List<String> args = arguments(resolve(shape.parent(), variables));
-            List<String> names = shape(node(type.superName)).parameters();
-            for (int i = 0; i < Math.min(names.size(), args.size()); i++) result.put(names.get(i), args.get(i));
-        }
+        if (shape.parent() == null || type.superName == null) return new LinkedHashMap<>();
+        return variablesDe(node(type.superName), resolve(shape.parent(), variables));
+    }
+
+    /** Paramètres génériques de {@code type} associés aux arguments de {@code signature} ({@code Base<Ljava/lang/Long;>}). */
+    private static Map<String, String> variablesDe(ClassNode type, String signature) {
+        var result = new LinkedHashMap<String, String>();
+        List<String> args = arguments(signature);
+        List<String> names = shape(type).parameters();
+        for (int i = 0; i < Math.min(names.size(), args.size()); i++) result.put(names.get(i), args.get(i));
         return result;
     }
 
@@ -235,25 +339,31 @@ public final class MoteurCopieContraintes {
         return all(node(Type.getType(family).getInternalName())).stream().anyMatch(a -> CONSTRAINT.equals(a.node().desc));
     }
 
+    /** {@code true} si le membre porte une contrainte, sur lui-même ou entre les chevrons ({@code List<@NotNull X>}). */
     private boolean porteContrainte(Membre membre) {
-        return all(membre).stream().anyMatch(a -> contrainte(a.node()));
+        return concat(all(membre), elements(membre)).stream().anyMatch(a -> contrainte(a.node()));
     }
 
     /**
-     * Configuration de copie d'une propriété DTO, lue depuis {@link CopieContraintes.Include}/{@link CopieContraintes.Exclude}.
+     * Configuration de copie d'une propriété DTO, ou d'un de ses éléments, lue depuis {@link CopieContraintes.Include}/{@link CopieContraintes.Exclude}.
      *
      * @param sourceField nom de la propriété source
+     * @param sourceClass classe de {@code Include(source = …)} (nom interne), ou {@code null} : classes de {@code @CopieContraintes}
      * @param explicit    {@code Include} présent : une source introuvable devient une erreur
      * @param enabled     la copie a lieu (ni {@code Exclude}, ni mode explicite sans {@code Include})
+     * @param exclu       {@code Exclude} présent
      * @param only        familles autorisées (descripteurs) ; vide = toutes
      * @param except      familles refusées (descripteurs)
      */
-    private record Selection(String sourceField, boolean explicit, boolean enabled,
+    private record Selection(String sourceField, String sourceClass, boolean explicit, boolean enabled, boolean exclu,
                              Set<String> only, Set<String> except) {
         boolean accepts(String descriptor, String family) {
             return (only.isEmpty() || only.contains(descriptor) || only.contains(family))
                     && !except.contains(descriptor) && !except.contains(family);
         }
+
+        /** La source est une classe de {@code @CopieContraintes} : compte pour le rapport des attributs non pris en compte. */
+        boolean principale() { return sourceClass == null; }
     }
 
     /**
@@ -274,17 +384,45 @@ public final class MoteurCopieContraintes {
         if (includes.stream().map(MoteurCopieContraintes::cle).distinct().count() > 1) {
             throw erreur("Include différents sur l'attribut et le getter de " + propriete.nom + " : n'en garder qu'un.");
         }
-        AnnotationNode include = includes.isEmpty() ? null : includes.getFirst();
-        Set<String> only = descriptors(include, "only", propriete.nom);
-        Set<String> except = descriptors(include, "except", propriete.nom);
-        if (!only.isEmpty() && !except.isEmpty()) throw erreur("only et except incompatibles pour " + propriete.nom);
-        String source = include == null ? "" : (String) value(include, "sourceField");
-        if (source == null) source = "";
-        if (!source.isEmpty() && (source.isBlank() || !source.equals(source.strip()))) {
-            throw erreur("sourceField invalide pour " + propriete.nom + " : '" + source + "'");
+        if (includes.isEmpty()) return new Selection(propriete.nom, null, false, !excluded && !explicitOnly, excluded, Set.of(), Set.of());
+        return lireInclude(includes.getFirst(), propriete.nom);
+    }
+
+    /**
+     * Include d'un élément ({@code List<@CopieContraintes.Include(…) String>}), par chemin ASM ({@code 0;}).
+     * {@code sourceField} y est obligatoire : un élément n'a pas de nom à rapprocher de la source.
+     */
+    private Map<String, Selection> selectionsElements(ProprieteBean propriete) {
+        Map<String, AnnotationNode> parChemin = new TreeMap<>();
+        for (Membre membre : propriete.membres()) {
+            for (AnnotationSource include : elements(membre)) {
+                if (!include.node().desc.equals(INCLUDE)) continue;
+                AnnotationNode deja = parChemin.putIfAbsent(chemin(include), include.node());
+                if (deja != null && !cle(deja).equals(cle(include.node()))) {
+                    throw erreur("Include différents sur l'élément " + chemin(include) + " de " + propriete.nom + " (attribut et getter) : n'en garder qu'un.");
+                }
+            }
         }
-        return new Selection(source.isEmpty() ? propriete.nom : source, include != null,
-                !excluded && (!explicitOnly || include != null), only, except);
+        Map<String, Selection> result = new LinkedHashMap<>();
+        parChemin.forEach((chemin, include) -> {
+            if (!(value(include, "sourceField") instanceof String champ) || champ.isEmpty()) {
+                throw erreur("Include sur un élément de " + propriete.nom + " : sourceField obligatoire.");
+            }
+            result.put(chemin, lireInclude(include, propriete.nom));
+        });
+        return result;
+    }
+
+    /** Selection d'un {@code Include} explicite, sur une propriété ou sur un élément. */
+    private Selection lireInclude(AnnotationNode include, String nom) {
+        Set<String> only = descriptors(include, "only", nom);
+        Set<String> except = descriptors(include, "except", nom);
+        if (!only.isEmpty() && !except.isEmpty()) throw erreur("only et except incompatibles pour " + nom);
+        String source = value(include, "sourceField") instanceof String champ ? champ : "";
+        if (!source.isEmpty() && (source.isBlank() || !source.equals(source.strip()))) {
+            throw erreur("sourceField invalide pour " + nom + " : '" + source + "'");
+        }
+        return new Selection(source.isEmpty() ? nom : source, classeSource(include), true, true, false, only, except);
     }
 
     /** Descripteurs des familles listées dans {@code only} ou {@code except} ; refuse ce qui n'est pas une contrainte. */
@@ -315,11 +453,18 @@ public final class MoteurCopieContraintes {
         return Set.copyOf(result);
     }
 
-    /** Propriété source de la propriété DTO, ou {@code null} ; erreur si l'{@code Include} explicite ne trouve rien. */
+    /**
+     * Propriété source de la propriété DTO, ou {@code null} : dans la classe de {@code Include(source = …)}, sinon dans
+     * les classes de {@code @CopieContraintes}. Erreur si l'{@code Include} explicite ne trouve rien.
+     */
     private ProprieteBean source(Map<String, ProprieteBean> sources, Selection selection, String dto, String target) {
-        ProprieteBean source = sources.get(selection.sourceField());
+        if (selection.explicit() && selection.principale() && sources.isEmpty()) {
+            throw erreur("Include sans classe pour " + dto + "." + target + " : @CopieContraintes ne déclare aucune classe, préciser Include(source = …).");
+        }
+        ProprieteBean source = (selection.principale() ? sources : proprietesDe(selection.sourceClass())).get(selection.sourceField());
         if (source == null && selection.explicit()) {
-            throw erreur("Champ source introuvable : " + selection.sourceField() + " pour " + dto + "." + target);
+            String classe = selection.principale() ? "" : simple(selection.sourceClass()) + ".";
+            throw erreur("Champ source introuvable : " + classe + selection.sourceField() + " pour " + dto + "." + target);
         }
         return source;
     }
@@ -371,12 +516,165 @@ public final class MoteurCopieContraintes {
         return result;
     }
 
-    /** Un changement explicite de type ne transfère que les contraintes universelles de nullabilité.
-     * Les autres contraintes restent locales : aucune compatibilité de validateur personnalisé n'est devinée.
+    /**
+     * Contraintes des éléments de la source ({@code List<@NotNull Ustensile>}), pour le même élément du DTO : même
+     * filtre que la propriété, et une famille écrite sur cet élément dans le DTO remplace celle de la source.
+     */
+    private List<AnnotationSource> contraintesElements(ProprieteBean cible, ProprieteBean source, Selection selection) {
+        Set<String> local = new HashSet<>();
+        cible.membres().forEach(m -> elements(m).forEach(a -> local.add(chemin(a) + "|" + family(a.node()))));
+        Map<String, AnnotationSource> result = new LinkedHashMap<>();
+        Set<String> familles = new HashSet<>();
+        for (AnnotationSource candidate : source.membres().stream().flatMap(m -> elements(m).stream()).toList()) {
+            String family = family(candidate.node());
+            String element = chemin(candidate) + "|" + family;
+            if (!selection.accepts(candidate.node().desc, family) || local.contains(element) || !contrainte(candidate.node())) continue;
+            // Attribut et getter Lombok portent le même élément : une contrainte identique n'est copiée qu'une fois.
+            if (result.putIfAbsent(chemin(candidate) + "|" + cle(candidate.node()), candidate) == null && !familles.add(element)) {
+                throw erreur("Contrainte d'élément @" + simple(Type.getType(family).getInternalName()) + " déclarée avec des valeurs"
+                        + " différentes sur " + simple(source.proprietaire()) + "." + source.nom + " (attribut et getters). Unifier ces déclarations.");
+            }
+        }
+        return List.copyOf(result.values());
+    }
+
+    /**
+     * Lien entre le type source et le type DTO d'une propriété.
+     *
+     * @param niveau degré de ressemblance des deux types
+     * @param dtos   chemins ASM des DTO copiés à la place du type source : {@code ""} = la propriété, {@code 0;} = {@code List<ici>}
+     */
+    private record Correspondance(Niveau niveau, List<String> dtos) {
+        static final Correspondance CONTENEUR = new Correspondance(Niveau.CONTENEUR, List.of());
+        static final Correspondance DIFFERENT = new Correspondance(Niveau.DIFFERENT, List.of());
+
+        boolean compatible() { return niveau == Niveau.COMPATIBLE; }
+        boolean identique() { return compatible() && dtos.isEmpty(); }
+    }
+
+    private enum Niveau {
+        /** Même forme : types identiques, ou DTO copiés à la place du type source. */
+        COMPATIBLE,
+        /** Même conteneur, éléments différents ({@code List<RecetteTag>} vers {@code List<String>}) : seules les règles du conteneur valent. */
+        CONTENEUR,
+        DIFFERENT
+    }
+
+    /**
+     * Compare deux signatures morceau par morceau : un type DTO correspond au type source s'il est identique, ou si le DTO
+     * est annoté {@code @CopieContraintes(source)} ({@code List<Ustensile>} vers {@code List<UstensileDto>}). Rien n'est
+     * deviné : sans cette annotation, les types sont différents.
+     */
+    private Correspondance correspondance(String source, String cible) {
+        var dtos = new ArrayList<String>();
+        if (comparer(source, cible, "", dtos)) return new Correspondance(Niveau.COMPATIBLE, List.copyOf(dtos));
+        boolean conteneur = source.charAt(0) == 'L' && cible.charAt(0) == 'L' && brut(source).equals(brut(cible))
+                && !arguments(source).isEmpty() && arguments(source).size() == arguments(cible).size();
+        return conteneur ? Correspondance.CONTENEUR : Correspondance.DIFFERENT;
+    }
+
+    /** @param chemin chemin ASM du type comparé ({@code [} tableau, {@code *} borne de joker, {@code 0;} argument générique) */
+    private boolean comparer(String source, String cible, String chemin, List<String> dtos) {
+        if (source.equals(cible)) return true;
+        char c = source.charAt(0);
+        if (c != cible.charAt(0)) return false;
+        if (c == '[') return comparer(source.substring(1), cible.substring(1), chemin + "[", dtos);
+        if (c == '+' || c == '-') return comparer(source.substring(1), cible.substring(1), chemin + "*", dtos);
+        if (c != 'L') return false;
+        List<String> argumentsSource = arguments(source), argumentsCible = arguments(cible);
+        if (!brut(source).equals(brut(cible))) {
+            boolean dto = argumentsSource.isEmpty() && argumentsCible.isEmpty() && copieDepuis(brut(cible), brut(source));
+            if (dto) dtos.add(chemin);
+            return dto;
+        }
+        if (argumentsSource.size() != argumentsCible.size()) return false;
+        for (int i = 0; i < argumentsSource.size(); i++) {
+            if (!comparer(argumentsSource.get(i), argumentsCible.get(i), chemin + i + ";", dtos)) return false;
+        }
+        return true;
+    }
+
+    /**
+     * Chemins où ajouter {@code @Valid} : chaque DTO copié depuis le type source, pour que son intérieur soit validé.
+     * Posé sur l'élément d'un générique ({@code List<@Valid X>}), la forme recommandée par Hibernate Validator, sinon
+     * (propriété, tableau) sur la propriété. Rien n'est ajouté là où le DTO écrit déjà {@code @Valid}. Un {@code @Valid}
+     * écrit sur la propriété ne couvre que l'objet lui-même ou le premier niveau d'éléments (valeurs d'une {@code Map}) :
+     * dans {@code @Valid List<List<X>>}, le copieur ajoute encore {@code List<List<@Valid X>>}.
+     *
+     * @param prefixe chemin de l'élément comparé ({@code ""} pour la propriété)
+     */
+    private static List<String> validesAAjouter(ProprieteBean propre, Correspondance lien, String prefixe) {
+        boolean surPropriete = propre.membres().stream().anyMatch(m -> find(m.visibles(), VALID) != null);
+        String premierNiveau = propre.signature.startsWith("Ljava/util/Map<") ? "1;" : "0;";
+        return lien.dtos().stream().map(chemin -> prefixe + chemin).map(chemin -> ELEMENT.matcher(chemin).matches() ? chemin : "")
+                .filter(chemin -> !(surPropriete && (chemin.isEmpty() || chemin.equals(premierNiveau))))
+                .filter(chemin -> propre.membres().stream().flatMap(m -> elements(m).stream())
+                        .noneMatch(a -> chemin(a).equals(chemin) && a.node().desc.equals(VALID)))
+                .distinct().toList();
+    }
+
+    /** Type de l'élément au chemin {@code 0;1;…} : {@code Map<String, List<Long>>} au chemin {@code 1;0;} donne {@code Long}. */
+    private static String typeAuChemin(String signature, String chemin, String cible) {
+        String type = signature;
+        for (String etape : chemin.split(";")) {
+            List<String> arguments = arguments(type);
+            int index = Integer.parseInt(etape);
+            if (index >= arguments.size()) throw erreur("Élément " + chemin + " introuvable dans le type de " + cible);
+            type = arguments.get(index);
+        }
+        return type;
+    }
+
+    /**
+     * Contraintes de la propriété {@code origine} pour l'élément {@code chemin} ({@code List<@Include(…) String>}) :
+     * filtrées par l'{@code Include}, une famille écrite sur cet élément dans le DTO remplace celle de la source.
+     */
+    private List<AnnotationSource> contraintesIncluses(ProprieteBean cible, String chemin, ProprieteBean origine, Selection selection) {
+        Set<String> local = new HashSet<>();
+        cible.membres().forEach(m -> elements(m).stream().filter(a -> chemin(a).equals(chemin)).forEach(a -> local.add(family(a.node()))));
+        List<AnnotationSource> candidates = origine.membres().stream().flatMap(m -> all(m).stream()).filter(a -> {
+            String family = family(a.node());
+            return selection.accepts(a.node().desc, family) && !local.contains(family) && contrainte(a.node());
+        }).toList();
+        TypePath path = TypePath.fromString(chemin);
+        return fusionner(candidates, origine).stream().map(a -> {
+            var element = new TypeAnnotationNode(0, path, a.node().desc);
+            a.node().accept(element);
+            return new AnnotationSource(element, a.visible());
+        }).toList();
+    }
+
+    /** {@code true} si la classe {@code dto} est annotée {@code @CopieContraintes} avec {@code source} parmi ses sources. */
+    private boolean copieDepuis(String dto, String source) {
+        if (dto.startsWith("java/")) return false;
+        AnnotationNode configuration = find(node(dto).visibleAnnotations, CONFIGURATION);
+        return configuration != null && types(configuration, "value", List.of()).stream().anyMatch(t -> t.getInternalName().equals(source));
+    }
+
+    /**
+     * Types identiques : toutes les contraintes passent. DTO copié depuis le type source : seules les contraintes
+     * standard passent ({@code @Size} d'une liste vaut pour toute liste). Autre changement de type : {@code Include}
+     * explicite et contraintes universelles de nullabilité seulement ; aucune compatibilité de validateur personnalisé
+     * n'est devinée.
      */
     private void verifierType(String dto, String target, String signature, ProprieteBean source,
-            Selection selection, List<AnnotationSource> selected) {
-        if (source.signature.equals(signature)) return;
+            Selection selection, Correspondance lien, List<AnnotationSource> selected) {
+        if (lien.identique()) return;
+        if (lien.compatible()) {
+            List<AnnotationSource> autres = selected.stream().filter(a -> !family(a.node()).startsWith(STANDARD_CONSTRAINTS)).toList();
+            if (autres.isEmpty()) return;
+            throw erreur("Contrainte non standard " + noms(autres, List.of(), List.of()) + " sur " + simple(source.proprietaire()) + "."
+                    + source.nom + " : elle ne s'applique pas à " + display(signature) + " (" + dto + "." + target + ")."
+                    + " L'écrire dans le DTO, ou utiliser Include(except = …).");
+        }
+        if (lien.niveau() == Niveau.CONTENEUR) {
+            List<AnnotationSource> autres = selected.stream().filter(a -> !CONTAINER_CONSTRAINTS.contains(family(a.node()))).toList();
+            if (autres.isEmpty()) return;
+            throw erreur("Contrainte " + noms(autres, List.of(), List.of()) + " sur " + simple(source.proprietaire()) + "." + source.nom
+                    + " : les éléments de " + display(source.signature) + " et " + display(signature) + " (" + dto + "." + target + ")"
+                    + " sont différents, seules @NotNull, @Null, @Size et @NotEmpty passent d'un conteneur à l'autre."
+                    + " L'écrire dans le DTO, ou utiliser Include(except = …).");
+        }
         if (!selection.explicit() || selected.stream().anyMatch(a -> !UNIVERSAL_CONSTRAINTS.contains(family(a.node())))) {
             throw erreur("Type différent pour " + dto + "." + target + " : " + display(source.signature)
                     + " -> " + display(signature) + ". Utiliser Exclude, ou Include avec une sélection de contraintes"
@@ -389,9 +687,12 @@ public final class MoteurCopieContraintes {
      * Le parent n'est jamais modifié et la règle n'est jamais ignorée : le build échoue avec les solutions.
      */
     private void verifierHerite(ClassNode dto, ProprieteBean heritee, ProprieteBean source, Selection selection) {
+        Correspondance lien = correspondance(source.signature, heritee.signature);
         List<AnnotationSource> selected = contraintesACopier(heritee, source, selection);
-        verifierType(dto.name, heritee.nom, heritee.signature, source, selection, selected);
-        if (selected.isEmpty()) return;
+        List<AnnotationSource> elements = lien.compatible() ? contraintesElements(heritee, source, selection) : List.of();
+        verifierType(dto.name, heritee.nom, heritee.signature, source, selection, lien, concat(selected, elements));
+        List<String> valides = validesAAjouter(heritee, lien, "");
+        if (selected.isEmpty() && elements.isEmpty() && valides.isEmpty()) return;
         String parent = simple(heritee.proprietaire());
         String type = display(heritee.signature);
         String getter = GetterBeanValidation.nomGetterConseille(heritee.nom, heritee.signature);
@@ -403,20 +704,22 @@ public final class MoteurCopieContraintes {
                   1. Redéfinir le getter dans %5$s pour y recevoir la règle (ou y ajouter @CopieContraintes.Exclude pour ne rien copier) :
                          @Override public %6$s %7$s() { return super.%7$s(); }
                   2. Déclarer la même contrainte dans %4$s.%2$s : une règle locale prime sur la règle copiée.
-                """.formatted(simple(source.proprietaire()), heritee.nom, noms(selected), parent, simple(dto.name), type, getter));
+                """.formatted(simple(source.proprietaire()), heritee.nom, noms(selected, elements, valides), parent, simple(dto.name), type, getter));
     }
 
-    /** Paramètres génériques d'une classe ({@code T}…) et signature de son parent ({@code Base<TT;>}). */
-    private record Shape(List<String> parameters, String parent) {}
+    /** Paramètres génériques d'une classe ({@code T}…), signature de son parent ({@code Base<TT;>}) et de ses interfaces. */
+    private record Shape(List<String> parameters, String parent, List<String> interfaces) {}
     private static Shape shape(ClassNode type) {
-        if (type.signature == null) return new Shape(List.of(), null);
+        if (type.signature == null) return new Shape(List.of(), null, List.of());
         var names = new ArrayList<String>();
         var parent = new SignatureWriter();
+        var interfaces = new ArrayList<SignatureWriter>();
         new SignatureReader(type.signature).accept(new SignatureVisitor(Opcodes.ASM9) {
             @Override public void visitFormalTypeParameter(String name) { names.add(name); }
             @Override public SignatureVisitor visitSuperclass() { return parent; }
+            @Override public SignatureVisitor visitInterface() { var writer = new SignatureWriter(); interfaces.add(writer); return writer; }
         });
-        return new Shape(names, parent.toString());
+        return new Shape(names, parent.toString(), interfaces.stream().map(SignatureWriter::toString).toList());
     }
 
     /** Remplace dans {@code signature} les variables de type par leur valeur ({@code TT;} devient {@code Ljava/lang/Long;}). */
@@ -485,7 +788,7 @@ public final class MoteurCopieContraintes {
         return repeatable != null && Type.getType(annotation.desc).equals(value(repeatable, "value")) ? nested.desc : annotation.desc;
     }
 
-    /** Retire les contraintes copiées au passage précédent et leur {@link MarqueurMembreCopie}. */
+    /** Retire les contraintes copiées au passage précédent (propriété et éléments), le {@code @Valid} ajouté et leur {@link MarqueurMembreCopie}. */
     private static void clearCopied(Membre membre) {
         AnnotationNode marker = find(membre.invisibles(), MARQUEUR_MEMBRE);
         if (marker == null) return;
@@ -493,13 +796,20 @@ public final class MoteurCopieContraintes {
         if (!(value instanceof List<?> descriptors)) throw erreur("Marqueur de copie invalide : " + membre.libelle());
         if (membre.visibles() != null) membre.visibles().removeIf(a -> descriptors.contains(a.desc));
         membre.invisibles().removeIf(a -> a.desc.equals(MARQUEUR_MEMBRE) || descriptors.contains(a.desc));
+        if (value(marker, "types") instanceof List<?> elements) {
+            java.util.function.Predicate<TypeAnnotationNode> copiee = a -> a.typePath != null && elements.contains(a.typePath + "|" + a.desc);
+            if (membre.typesVisibles() != null) membre.typesVisibles().removeIf(copiee);
+            if (membre.typesInvisibles() != null) membre.typesInvisibles().removeIf(copiee);
+        }
     }
 
     /**
-     * Clone les contraintes sur le membre cible (liste RUNTIME ou CLASS selon la source), pose
-     * {@link MarqueurMembreCopie} et ajoute « membre|descripteur » à {@code expected} pour {@link TamponCopieDto}.
+     * Clone les contraintes sur le membre cible (liste RUNTIME ou CLASS selon la source), celles des éléments sur le même
+     * élément, ajoute {@code @Valid} aux chemins {@code valides}, pose {@link MarqueurMembreCopie} et ajoute à
+     * {@code expected}, pour {@link TamponCopieDto}, « membre|descripteur » ou « membre|chemin|descripteur » (élément).
      */
-    private static void poser(Membre cible, List<AnnotationSource> selected, List<String> expected) {
+    private static void poser(Membre cible, List<AnnotationSource> selected, List<AnnotationSource> elements,
+            List<String> valides, List<String> expected) {
         var injected = new ArrayList<String>();
         for (AnnotationSource annotation : selected) {
             AnnotationNode copy = cloneAnnotation(annotation.node());
@@ -507,9 +817,30 @@ public final class MoteurCopieContraintes {
             injected.add(copy.desc);
             expected.add(cible.libelle() + "|" + copy.desc);
         }
-        if (injected.isEmpty()) return;
+        var types = new ArrayList<String>();
+        for (AnnotationSource annotation : elements) {
+            var source = (TypeAnnotationNode) annotation.node();
+            var copy = new TypeAnnotationNode(cible.typeRef(), source.typePath, source.desc);
+            source.accept(copy);
+            cible.listeTypes(annotation.visible()).add(copy);
+            types.add(chemin(annotation) + "|" + copy.desc);
+            expected.add(cible.libelle() + "|" + chemin(annotation) + "|" + copy.desc);
+        }
+        for (String chemin : valides) {
+            if (chemin.isEmpty()) {
+                cible.liste(true).add(new AnnotationNode(VALID));
+                injected.add(VALID);
+                expected.add(cible.libelle() + "|" + VALID);
+            } else {
+                cible.listeTypes(true).add(new TypeAnnotationNode(cible.typeRef(), TypePath.fromString(chemin), VALID));
+                types.add(chemin + "|" + VALID);
+                expected.add(cible.libelle() + "|" + chemin + "|" + VALID);
+            }
+        }
+        if (injected.isEmpty() && types.isEmpty()) return;
         AnnotationNode marker = new AnnotationNode(MARQUEUR_MEMBRE);
         marker.values = new ArrayList<>(List.of("value", injected));
+        if (!types.isEmpty()) marker.values.addAll(List.of("types", types));
         cible.liste(false).add(marker);
     }
 
@@ -537,9 +868,41 @@ public final class MoteurCopieContraintes {
         return String.valueOf(valeur);
     }
 
-    /** Noms courts des contraintes pour les messages : {@code @NotNull, @Size}. */
-    private static String noms(List<AnnotationSource> annotations) {
-        return annotations.stream().map(a -> "@" + simple(Type.getType(a.node().desc).getInternalName())).collect(Collectors.joining(", "));
+    /** Noms courts pour les messages : {@code @NotNull, @Size, élément @NotNull, @Valid}. */
+    private static String noms(List<AnnotationSource> annotations, List<AnnotationSource> elements, List<String> valides) {
+        var noms = new ArrayList<String>();
+        annotations.forEach(a -> noms.add("@" + simple(Type.getType(a.node().desc).getInternalName())));
+        elements.forEach(a -> noms.add("élément @" + simple(Type.getType(a.node().desc).getInternalName())));
+        valides.forEach(chemin -> noms.add(chemin.isEmpty() ? "@Valid" : "élément @Valid"));
+        return String.join(", ", noms);
+    }
+
+    /**
+     * Annotations des éléments du type porté ({@code List<@NotNull X>}), sans celles du type lui-même. Les chemins de
+     * tableau ou de type imbriqué sont ignorés : en Java, {@code @NotNull String[]} annote aussi le type {@code String}.
+     */
+    private static List<AnnotationSource> elements(Membre membre) {
+        return combine(membre.typesVisibles(), membre.typesInvisibles()).stream().filter(a -> {
+            var type = (TypeAnnotationNode) a.node();
+            int sort = new TypeReference(type.typeRef).getSort();
+            return type.typePath != null && ELEMENT.matcher(type.typePath.toString()).matches()
+                    && (sort == TypeReference.FIELD || sort == TypeReference.METHOD_RETURN);
+        }).toList();
+    }
+
+    /** Chemin ASM de l'élément annoté : {@code 0;} = premier argument générique ({@code List<ici>}). */
+    private static String chemin(AnnotationSource element) { return ((TypeAnnotationNode) element.node()).typePath.toString(); }
+
+    /** Nom interne sans arguments génériques : {@code Ljava/util/List<…>;} donne {@code java/util/List}. */
+    private static String brut(String signature) {
+        int generic = signature.indexOf('<');
+        return signature.substring(1, generic < 0 ? signature.length() - 1 : generic);
+    }
+
+    private static List<AnnotationSource> concat(List<AnnotationSource> first, List<AnnotationSource> second) {
+        var result = new ArrayList<>(first);
+        result.addAll(second);
+        return result;
     }
 
     /** Nom simple d'une classe à partir de son nom interne : {@code cdad/.../Size$List} donne {@code Size.List}. */
@@ -571,12 +934,12 @@ public final class MoteurCopieContraintes {
         Object value = value(annotation, key);
         return value instanceof List<?> list ? list.stream().map(Type.class::cast).toList() : defaults;
     }
-    private static List<AnnotationNode> safe(List<AnnotationNode> annotations) { return annotations == null ? List.of() : annotations; }
+    private static <A extends AnnotationNode> List<A> safe(List<A> annotations) { return annotations == null ? List.of() : annotations; }
     /** Annotation et sa liste d'origine : visible = rétention RUNTIME, sinon CLASS. */
     private record AnnotationSource(AnnotationNode node, boolean visible) {}
     private static List<AnnotationSource> all(Membre membre) { return combine(membre.visibles(), membre.invisibles()); }
     private static List<AnnotationSource> all(ClassNode type) { return combine(type.visibleAnnotations, type.invisibleAnnotations); }
-    private static List<AnnotationSource> combine(List<AnnotationNode> visible, List<AnnotationNode> invisible) {
+    private static List<AnnotationSource> combine(List<? extends AnnotationNode> visible, List<? extends AnnotationNode> invisible) {
         var result = new ArrayList<AnnotationSource>();
         safe(visible).forEach(a -> result.add(new AnnotationSource(a, true)));
         safe(invisible).forEach(a -> result.add(new AnnotationSource(a, false)));

@@ -2,6 +2,7 @@ package cdad.projet.recettecuisine.service.recette;
 
 import cdad.projet.recettecuisine.auth.identite.CurrentPersonne;
 import cdad.projet.recettecuisine.persistance.commons.CompositeId2Long;
+import cdad.projet.recettecuisine.persistance.commons.Horodatage;
 import cdad.projet.recettecuisine.persistance.entities.associations.RecetteTag;
 import cdad.projet.recettecuisine.persistance.entities.recette.Etape;
 import cdad.projet.recettecuisine.persistance.entities.recette.Recette;
@@ -14,8 +15,8 @@ import cdad.projet.recettecuisine.service.commons.AbstractService;
 import cdad.projet.recettecuisine.service.img.ImgService;
 import cdad.projet.recettecuisine.service.commons.exceptions.ConflictException;
 
-import java.time.Clock;
-import java.time.temporal.ChronoUnit;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -27,10 +28,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * CRUD simple de la recette. L'auteur est la personne connectée (le DTO n'a pas de champ auteur).
+ * Recette complète : ses champs, ses listes (ingrédients, étapes, ustensiles) et ses tags (par leur nom).
+ * L'auteur est la personne connectée (le DTO n'a pas de champ auteur).
  * Droits : je vois les recettes publiques et les miennes ; je ne modifie et ne supprime que les miennes.
  * Dès le premier avis, le contenu est figé (seul l'état peut changer) ; la suppression reste possible.
- * Pas encore repris : gel du contenu publié, archivage au lieu de la suppression, contenu imbriqué (voir rapport).
  */
 @Service
 public class RecetteServiceImpl extends AbstractService<Recette, Long, RecetteRepository> implements RecetteService {
@@ -40,16 +41,16 @@ public class RecetteServiceImpl extends AbstractService<Recette, Long, RecetteRe
     private final RecetteTagRepository recetteTags;
     private final TagService tags;
     private final ImgService images;
-    private final Clock clock;
+    private final EntityManager entityManager;
 
     public RecetteServiceImpl(RecetteRepository repository, CurrentPersonne currentPersonne, AvisRepository avis,
-            RecetteTagRepository recetteTags, TagService tags, ImgService images, Clock clock) {
+            RecetteTagRepository recetteTags, TagService tags, ImgService images, EntityManager entityManager) {
         super(repository, currentPersonne);
         this.avis = avis;
         this.recetteTags = recetteTags;
         this.tags = tags;
         this.images = images;
-        this.clock = clock;
+        this.entityManager = entityManager;
     }
 
     @Override
@@ -80,22 +81,28 @@ public class RecetteServiceImpl extends AbstractService<Recette, Long, RecetteRe
     private void remplacer(Recette recette, Contenu contenu) {
         if (contenu.vide()) return;
         requireContenuModifiable(recette);
+        // Verrou de version : Hibernate n'augmente la version de la recette que si un de SES champs change.
+        // Remplacer seulement une liste (ingrédients, étapes, ustensiles, tags) modifie d'autres tables : sans cette
+        // ligne, la version resterait la même et un vieil onglet pourrait écraser les listes sans recevoir de 409.
+        // OPTIMISTIC_FORCE_INCREMENT : version + 1 à la fin de la transaction, même si aucun champ n'a changé.
+        entityManager.lock(recette, LockModeType.OPTIMISTIC_FORCE_INCREMENT);
         if (contenu.ingredients() != null) recette.getIngredients().clear();
         if (contenu.etapes() != null) recette.getEtapes().clear();
         if (contenu.ustensiles() != null) recette.getUstensiles().clear();
-        if (contenu.tags() != null) {
-            recetteTags.deleteAll(recette.getTags());
-            recette.getTags().clear();
-        }
+        List<Long> anciensTags = contenu.tags() != null ? delierTags(recette) : List.of();
         repository.flush();
         ajouter(recette, contenu);
         lierTags(recette, contenu.tags());
+        // Après avoir lié les nouveaux : un tag retiré puis renvoyé dans la même liste est encore utilisé, il reste.
+        tags.supprimerInutilises(anciensTags);
     }
 
     /** Un lien par tag (doublons « Dessert »/« dessert » réunis) ; ajouté aussi à la recette pour la réponse. */
     private void lierTags(Recette recette, List<String> noms) {
         if (noms == null) return;
-        noms.stream().map(nom -> tags.findOrCreate(nom).tag()).distinct().forEach(tag -> {
+        for (int i = 0; i < noms.size(); i++) {
+            var tag = tags.findOrCreate(noms.get(i), "tags[" + i + "]");
+            if (recette.getTags().stream().anyMatch(lien -> lien.getTag().equals(tag))) continue; // doublon de casse
             var id = new CompositeId2Long();
             id.setCle1(recette.getId());
             id.setCle2(tag.getId());
@@ -104,7 +111,15 @@ public class RecetteServiceImpl extends AbstractService<Recette, Long, RecetteRe
             lien.setRecette(recette);
             lien.setTag(tag);
             recette.getTags().add(recetteTags.save(lien));
-        });
+        }
+    }
+
+    /** Retire tous les liens de tags de la recette ; renvoie les id des tags retirés (à supprimer s'ils ne servent plus). */
+    private List<Long> delierTags(Recette recette) {
+        var ids = recette.getTags().stream().map(lien -> lien.getTag().getId()).toList();
+        recetteTags.deleteAll(recette.getTags());
+        recette.getTags().clear();
+        return ids;
     }
 
     /** Rattache les nouveaux éléments à la recette ; la cascade les enregistre avec elle. */
@@ -123,8 +138,8 @@ public class RecetteServiceImpl extends AbstractService<Recette, Long, RecetteRe
 
     @Override
     @Transactional(readOnly = true)
-    public Page<Recette> findByAuteur(Long auteurId, Pageable pageable) {
-        return repository.findAllVisibleByAuteur(auteurId, currentPersonne.optionalId(), pageable);
+    public Page<Recette> rechercher(Long auteurId, String tag, Pageable pageable) {
+        return repository.rechercher(auteurId, TagService.normaliser(tag), currentPersonne.optionalId(), pageable);
     }
 
     @Override
@@ -132,7 +147,7 @@ public class RecetteServiceImpl extends AbstractService<Recette, Long, RecetteRe
         if (avis.existsByRecetteId(recette.getId())) throw new ConflictException(CONTENU_FIGE);
     }
 
-    /** Recette commentée : on compare le contenu avant/après ; seul un changement d'état passe. */
+    /** Recette notée : on compare le contenu avant/après ; seul un changement d'état passe. */
     @Override
     protected Consumer<Recette> prepareUpdate(Recette avant) {
         if (!avis.existsByRecetteId(avant.getId())) return apres -> {};
@@ -146,7 +161,7 @@ public class RecetteServiceImpl extends AbstractService<Recette, Long, RecetteRe
     protected Optional<Recette> findVisible(Long id, Long moi) { return repository.findVisible(id, moi); }
 
     @Override
-    protected Page<Recette> findAllVisible(Long moi, Pageable pageable) { return repository.findAllVisible(moi, pageable); }
+    protected Page<Recette> findAllVisible(Long moi, Pageable pageable) { return repository.rechercher(null, null, moi, pageable); }
 
     @Override
     protected Long proprietaire(Recette recette) { return recette.getAuteur().getId(); }
@@ -156,12 +171,18 @@ public class RecetteServiceImpl extends AbstractService<Recette, Long, RecetteRe
         recette.setAuteur(currentPersonne.reference());
     }
 
+    /** Ses tags partent avec elle : ceux qui ne servent plus à aucune autre recette sont supprimés de la base. */
+    @Override
+    protected void prepareDelete(Recette recette) {
+        tags.supprimerInutilises(delierTags(recette));
+    }
+
     /** Date de première publication fixée par le serveur, jamais effacée ensuite (les mappers ne la copient pas). */
     @Override
     protected void prepareSave(Recette recette) {
         images.requireUtilisable(recette.getImg());
         if (recette.getEtat() == EtatRecette.PUBLIC && recette.getDatePublication() == null) {
-            recette.setDatePublication(clock.instant().truncatedTo(ChronoUnit.MICROS));
+            recette.setDatePublication(Horodatage.maintenant());
         }
     }
 

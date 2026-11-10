@@ -15,6 +15,9 @@ import java.lang.annotation.*;
     /** SHA-256 du bytecode des sources et des parents du DTO : détecte une source recompilée seule. */
     String empreinte();
 
-    /** Annotations attendues, au format {@code membre|descripteur} ; un getter est noté avec ses parenthèses ({@code getNom()}, {@code isActif()}). */
+    /**
+     * Annotations attendues, au format {@code membre|descripteur}, ou {@code membre|chemin|descripteur} pour un élément
+     * ({@code ingredients|0;|…NotNull;}) ; un getter est noté avec ses parenthèses ({@code getNom()}, {@code isActif()}).
+     */
     String[] annotations();
 }

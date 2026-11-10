@@ -25,7 +25,10 @@ public class PersonneServiceImpl extends AbstractService<Personne, Long, Personn
     @Override
     protected Long proprietaire(Personne personne) { return personne.getId(); }
 
-    /** Mail et pseudo uniques (le pseudo sans tenir compte de la casse). */
+    /**
+     * Mail et pseudo uniques (le pseudo sans tenir compte de la casse). Espaces autour du pseudo retirés avant le
+     * contrôle : sinon « Bob » et « Bob » suivi d'un espace seraient deux pseudos différents, identiques à l'écran.
+     */
     @Override
     protected void prepareSave(Personne personne) {
         images.requireUtilisable(personne.getImg()); // à l'inscription : seulement une image par défaut
@@ -35,7 +38,8 @@ public class PersonneServiceImpl extends AbstractService<Personne, Long, Personn
         if (nouvelle ? repository.existsByAdresseMail(mail) : repository.existsByAdresseMailAndIdNot(mail, personne.getId())) {
             throw KnownConflict.MAIL.exception();
         }
-        String pseudo = personne.getPseudo();
+        String pseudo = personne.getPseudo() == null ? null : personne.getPseudo().strip();
+        personne.setPseudo(pseudo);
         if (nouvelle ? repository.existsByPseudoIgnoreCase(pseudo) : repository.existsByPseudoIgnoreCaseAndIdNot(pseudo, personne.getId())) {
             throw KnownConflict.PSEUDO.exception();
         }

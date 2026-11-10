@@ -1,6 +1,7 @@
 package cdad.projet.recettecuisine.persistance.entities;
 
 import cdad.projet.recettecuisine.persistance.commons.BaseAbstractPersistable;
+import cdad.projet.recettecuisine.persistance.commons.Horodatage;
 import cdad.projet.recettecuisine.persistance.enums.RoleImage;
 import cdad.projet.recettecuisine.persistance.enums.TypeImage;
 import jakarta.persistence.*;
@@ -62,6 +63,6 @@ public class Img extends BaseAbstractPersistable<Long> {
 
     @PrePersist
     private void avantCreation() {
-        if (dateCreation == null) dateCreation = Instant.now();
+        if (dateCreation == null) dateCreation = Horodatage.maintenant();
     }
 }

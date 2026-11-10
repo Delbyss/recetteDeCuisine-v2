@@ -2,10 +2,12 @@ package cdad.projet.recettecuisine.api.controllers.recette;
 
 import cdad.projet.recettecuisine.api.controllers.commons.CrudControllerSupport;
 import cdad.projet.recettecuisine.api.controllers.commons.PatchSupport;
+import cdad.projet.recettecuisine.api.dtos.associations.consultation.ConsultationLectureDto;
 import cdad.projet.recettecuisine.api.dtos.recette.RecetteEcritureDto;
 import cdad.projet.recettecuisine.api.dtos.recette.RecetteLectureDto;
 import cdad.projet.recettecuisine.api.dtos.recette.RecetteModificationDto;
 import cdad.projet.recettecuisine.api.dtos.recette.RecetteResumeDto;
+import cdad.projet.recettecuisine.api.mappers.associations.ConsultationMapper;
 import cdad.projet.recettecuisine.api.mappers.commons.EntityReferences;
 import cdad.projet.recettecuisine.api.mappers.recette.RecetteMapper;
 import cdad.projet.recettecuisine.persistance.entities.recette.Recette;
@@ -34,31 +36,35 @@ public class RecetteController extends CrudControllerSupport<Recette, Long, Rece
     private final RecetteService recettes;
     private final RecetteMapper recetteMapper;
     private final ConsultationService consultations;
+    private final ConsultationMapper consultationMapper;
 
     public RecetteController(RecetteService service, RecetteMapper mapper, EntityReferences references, PatchSupport patches,
-            ConsultationService consultations) {
+            ConsultationService consultations, ConsultationMapper consultationMapper) {
         super(service, mapper, references, patches);
         this.recettes = service;
         this.recetteMapper = mapper;
         this.consultations = consultations;
+        this.consultationMapper = consultationMapper;
     }
 
     /**
      * Le front l'appelle quand la personne a vraiment regardé la recette (ex. 5 s sur la page) : le back ne voit
      * pas combien de temps la page reste ouverte. Compte une fois par personne ; connecté, pas sa propre recette.
+     * Rappeler n'est pas une erreur (200 à chaque fois) : la vue existe déjà, seule sa date change.
      */
     @PostMapping("{id}/vue/")
-    public ResponseEntity<Void> vue(@PathVariable Long id) {
-        consultations.enregistrerVue(id);
-        return ResponseEntity.noContent().build();
+    public ResponseEntity<ConsultationLectureDto> vue(@PathVariable Long id) {
+        return ResponseEntity.ok(consultationMapper.toDto(consultations.enregistrerVue(id)));
     }
 
-    /** Toutes les recettes visibles, ou celles d'un auteur (?auteurId= ; « mes recettes » : mon id). */
+    /**
+     * Les recettes visibles, avec filtres facultatifs : ?auteurId= (« mes recettes » : mon id) et ?tag= (nom du tag,
+     * casse indifférente). Aucun résultat : page vide, pas 404.
+     */
     @GetMapping
     public ResponseEntity<PagedModel<RecetteResumeDto>> getAll(@RequestParam(required = false) Long auteurId,
-            @ParameterObject Pageable pageable) {
-        var tri = triable(pageable, RecetteResumeDto.class);
-        var page = auteurId == null ? service.findAll(tri) : recettes.findByAuteur(auteurId, tri);
+            @RequestParam(required = false) String tag, @ParameterObject Pageable pageable) {
+        var page = recettes.rechercher(auteurId, tag, triable(pageable, RecetteResumeDto.class));
         return ResponseEntity.ok(new PagedModel<>(page.map(recetteMapper::toResumeDto)));
     }
 

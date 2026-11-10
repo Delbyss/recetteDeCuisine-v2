@@ -4,7 +4,9 @@ import java.util.ArrayList;
 import java.util.List;
 import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.FieldNode;
+import org.objectweb.asm.TypeReference;
 import org.objectweb.asm.tree.MethodNode;
+import org.objectweb.asm.tree.TypeAnnotationNode;
 
 /**
  * Propriété au sens de Bean Validation : un nom ({@code titre}) et les membres qui la déclarent,
@@ -33,6 +35,25 @@ final class ProprieteBean {
 
         /** Annotations CLASS, ou {@code null}. */
         List<AnnotationNode> invisibles() { return estGetter() ? getter.invisibleAnnotations : attribut.invisibleAnnotations; }
+
+        /** Annotations de type RUNTIME ({@code List<@NotNull X>}), ou {@code null}. */
+        List<TypeAnnotationNode> typesVisibles() { return estGetter() ? getter.visibleTypeAnnotations : attribut.visibleTypeAnnotations; }
+
+        /** Annotations de type CLASS, ou {@code null}. */
+        List<TypeAnnotationNode> typesInvisibles() { return estGetter() ? getter.invisibleTypeAnnotations : attribut.invisibleTypeAnnotations; }
+
+        /** Liste RUNTIME ou CLASS des annotations de type, créée si absente. */
+        List<TypeAnnotationNode> listeTypes(boolean visible) {
+            if (visible) {
+                if (typesVisibles() == null) { if (estGetter()) getter.visibleTypeAnnotations = new ArrayList<>(); else attribut.visibleTypeAnnotations = new ArrayList<>(); }
+                return typesVisibles();
+            }
+            if (typesInvisibles() == null) { if (estGetter()) getter.invisibleTypeAnnotations = new ArrayList<>(); else attribut.invisibleTypeAnnotations = new ArrayList<>(); }
+            return typesInvisibles();
+        }
+
+        /** Référence ASM du type porté : type de l'attribut, ou type de retour du getter. */
+        int typeRef() { return TypeReference.newTypeReference(estGetter() ? TypeReference.METHOD_RETURN : TypeReference.FIELD).getValue(); }
 
         /** Liste RUNTIME ou CLASS du membre, créée si absente, pour y ajouter une annotation. */
         List<AnnotationNode> liste(boolean visible) {

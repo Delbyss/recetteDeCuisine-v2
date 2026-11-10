@@ -1,5 +1,6 @@
 package cdad.projet.recettecuisine.persistance.entities.recette;
 
+import cdad.projet.recettecuisine.persistance.commons.Contraintes;
 import cdad.projet.recettecuisine.persistance.entities.Img;
 import cdad.projet.recettecuisine.persistance.entities.Personne;
 
@@ -29,8 +30,8 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
@@ -51,18 +52,13 @@ import lombok.ToString;
 @Setter
 @ToString(callSuper = true, onlyExplicitlyIncluded = true)
 public class Recette extends BaseAbstractPersistable<Long> {
-        /** Taille maximale des listes envoyées avec la recette (contrôlée dans les DTO d'écriture). */
-        public static final int MAX_INGREDIENTS = 50;
-        public static final int MAX_ETAPES = 50;
-        public static final int MAX_USTENSILES = 30;
-        public static final int MAX_TAGS = 10;
-
         private static final int TITRE_MIN_LENGTH = 3;
         private static final int TITRE_MAX_LENGTH = 150;
 
-        @NotBlank(message = "Le titre est obligatoire.")
+        @NotNull(message = "Le titre est obligatoire.")
         @Size(min = TITRE_MIN_LENGTH, max = TITRE_MAX_LENGTH, message = "Le titre doit contenir entre "
                         + TITRE_MIN_LENGTH + " et " + TITRE_MAX_LENGTH + " caractères.")
+        @Pattern(regexp = Contraintes.UNE_LIGNE, message = "Le titre ne doit pas être vide ni contenir de retour à la ligne.")
         @Column(name = "titre", length = TITRE_MAX_LENGTH, nullable = false)
         @ToString.Include
 
@@ -111,7 +107,7 @@ public class Recette extends BaseAbstractPersistable<Long> {
 
         private static final int PORTIONS_MAX = 1000;
 
-        /** Pas de valeur par défaut ici : 1 sera attribué dans l'assemblage futur. */
+        /** Obligatoire, sans valeur par défaut : le front propose une valeur. */
         @NotNull(message = "Le nombre de portions est obligatoire.")
         @Positive(message = "Le nombre de portions doit être supérieur à zéro.")
         @Max(value = PORTIONS_MAX, message = "Le nombre de portions ne doit pas dépasser " + PORTIONS_MAX + ".")
@@ -168,18 +164,34 @@ public class Recette extends BaseAbstractPersistable<Long> {
         @Setter(AccessLevel.NONE)
         private Double noteMoyenne;
 
+        private static final int MAX_INGREDIENTS = 50;
+
+        @NotNull(message = "Les ingrédients doivent être un tableau, éventuellement vide.")
+        @Size(max = MAX_INGREDIENTS, message = "Pas plus de " + MAX_INGREDIENTS + " ingrédients par recette.")
         @OneToMany(mappedBy = "recette", cascade = CascadeType.ALL, orphanRemoval = true)
         @OrderBy("id ASC")
-        private List<Ingredient> ingredients = new ArrayList<>();
+        private List<@NotNull(message = "Un ingrédient ne peut pas être nul.") Ingredient> ingredients = new ArrayList<>();
 
+        private static final int MAX_ETAPES = 50;
+
+        @NotNull(message = "Les étapes doivent être un tableau, éventuellement vide.")
+        @Size(max = MAX_ETAPES, message = "Pas plus de " + MAX_ETAPES + " étapes par recette.")
         @OneToMany(mappedBy = "recette", cascade = CascadeType.ALL, orphanRemoval = true)
         @OrderBy("ordre ASC")
-        private List<Etape> etapes = new ArrayList<>();
+        private List<@NotNull(message = "Une étape ne peut pas être nulle.") Etape> etapes = new ArrayList<>();
 
+        private static final int MAX_USTENSILES = 30;
+
+        @NotNull(message = "Les ustensiles doivent être un tableau, éventuellement vide.")
+        @Size(max = MAX_USTENSILES, message = "Pas plus de " + MAX_USTENSILES + " ustensiles par recette.")
         @OneToMany(mappedBy = "recette", cascade = CascadeType.ALL, orphanRemoval = true)
         @OrderBy("id ASC")
-        private List<Ustensile> ustensiles = new ArrayList<>();
+        private List<@NotNull(message = "Un ustensile ne peut pas être nul.") Ustensile> ustensiles = new ArrayList<>();
 
+        private static final int MAX_TAGS = 10;
+
+        @NotNull(message = "Les tags doivent être un tableau, éventuellement vide.")
+        @Size(max = MAX_TAGS, message = "Pas plus de " + MAX_TAGS + " tags par recette.")
         @OneToMany(mappedBy = "recette", cascade = CascadeType.REMOVE)
         private List<RecetteTag> tags = new ArrayList<>();
 

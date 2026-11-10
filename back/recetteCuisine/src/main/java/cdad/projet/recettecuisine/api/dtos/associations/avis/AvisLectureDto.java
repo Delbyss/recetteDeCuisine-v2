@@ -1,9 +1,9 @@
 package cdad.projet.recettecuisine.api.dtos.associations.avis;
 
+import cdad.projet.recettecuisine.api.dtos.commons.IdPlausible;
 import cdad.projet.recettecuisine.api.dtos.commons.DtoVersionnage;
 import cdad.projet.recettecuisine.persistance.entities.associations.Avis;
 import cdad.projet.recettecuisine.utils.copiecontraintes.CopieContraintes;
-import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.NotNull;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.Instant;
@@ -15,11 +15,11 @@ import lombok.Setter;
 @Setter
 @CopieContraintes(Avis.class)
 public class AvisLectureDto extends DtoVersionnage {
-    @Positive(message = "L'identifiant de la personne doit être positif.")
+    @IdPlausible
     @CopieContraintes.Include(sourceField = "personne", only = {NotNull.class})
     private Long personneId;
 
-    @Positive(message = "L'identifiant de la recette doit être positif.")
+    @IdPlausible
     @CopieContraintes.Include(sourceField = "recette", only = {NotNull.class})
     private Long recetteId;
 

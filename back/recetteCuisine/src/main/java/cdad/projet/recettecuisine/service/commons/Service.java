@@ -6,7 +6,7 @@ import java.util.function.Supplier;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
-/** Contrat CRUD des archives ; service au singulier comme dans le TP recettes. */
+/** Contrat CRUD commun des services (lecture filtrée par les droits, écritures contrôlées). */
 public interface Service<T, ID> {
     T create(T entity);
     T update(T entity);

@@ -12,4 +12,7 @@ import java.lang.annotation.*;
 @interface MarqueurMembreCopie {
     /** Descripteurs ASM des annotations copiées sur ce membre (ex. {@code Ljakarta/validation/constraints/Size;}). */
     String[] value();
+
+    /** Contraintes copiées sur les éléments ({@code List<@NotNull X>}) : {@code chemin|descripteur}, chemin ASM ({@code 0;}). */
+    String[] types() default {};
 }

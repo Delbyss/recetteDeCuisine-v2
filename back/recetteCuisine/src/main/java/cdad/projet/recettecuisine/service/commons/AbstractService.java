@@ -44,7 +44,7 @@ public abstract class AbstractService<T extends BasePersistable<PK>, PK extends 
     /** Seule personne autorisée à créer, modifier ou supprimer cet élément ; null = pas de règle (tout le monde). */
     protected Long proprietaire(T entity) { return null; }
 
-    /** Refuse toute écriture sur un élément figé (ex. contenu d'une recette commentée), après le contrôle du propriétaire. */
+    /** Refuse toute écriture sur un élément figé (ex. contenu d'une recette notée), après le contrôle du propriétaire. */
     protected void requireModifiable(T entity) { }
 
     /** Préparation locale (par exemple normalisation/unicité du mail), pas une revalidation du DTO. */
@@ -53,9 +53,10 @@ public abstract class AbstractService<T extends BasePersistable<PK>, PK extends 
     /** Capture l'état utile avant mutation et retourne le contrôle métier à appliquer après celle-ci. */
     protected Consumer<T> prepareUpdate(T current) { return updated -> {}; }
 
+    /** Avant la suppression, après le contrôle du propriétaire (ex. refus 409, nettoyage lié). */
     protected void prepareDelete(T entity) { }
 
-    /** Propre à un POST strict (ex. auteur = moi, doublon en 409), avant le contrôle du propriétaire. */
+    /** Propre à une création (ex. auteur = moi, doublon en 409), avant le contrôle du propriétaire. */
     protected void prepareCreate(T entity) { }
 
     @Override

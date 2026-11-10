@@ -1,8 +1,8 @@
 package cdad.projet.recettecuisine.api.dtos.recette;
 
+import cdad.projet.recettecuisine.api.dtos.commons.IdPlausible;
 import cdad.projet.recettecuisine.persistance.entities.recette.Etape;
 import cdad.projet.recettecuisine.utils.copiecontraintes.CopieContraintes;
-import jakarta.validation.constraints.Positive;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -11,7 +11,7 @@ import lombok.Setter;
 @CopieContraintes(Etape.class)
 public class EtapeRecetteDto implements ElementRecetteDto {
     @CopieContraintes.Exclude
-    @Positive(message = "L'identifiant de l'étape doit être positif.")
+    @IdPlausible
     private Long id;
 
     private Integer ordre;

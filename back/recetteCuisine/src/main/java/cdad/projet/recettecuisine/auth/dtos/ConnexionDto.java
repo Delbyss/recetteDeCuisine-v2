@@ -1,5 +1,6 @@
 package cdad.projet.recettecuisine.auth.dtos;
 
+import cdad.projet.recettecuisine.api.config.json.TexteBrut;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import cdad.projet.recettecuisine.persistance.entities.Personne;
 import cdad.projet.recettecuisine.utils.copiecontraintes.CopieContraintes;
@@ -15,8 +16,9 @@ public class ConnexionDto {
     private String adresseMail;
 
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    @TexteBrut
     @NotBlank(message = "Le mot de passe est obligatoire.")
-    @Size(max = 72, message = "Le mot de passe ne doit pas dépasser 72 caractères.")
+    @Size(min = 1, max = 72, message = "Le mot de passe ne doit pas dépasser 72 caractères.")
     private String motDePasse;
 }
 

@@ -471,6 +471,279 @@ class CopieContraintesTest extends CompilationFixture {
         assertFalse(report.contains("    String titre"));
     }
 
+    @Test
+    void listOfCopiedDtosReceivesListRulesElementRulesAndValid() throws Exception {
+        source("Item", "class Item { @NotNull private String texte; }");
+        source("ItemDto", "@CopieContraintes(Item.class) public class ItemDto { public String texte; }");
+        source("Source", """
+                class Source {
+                    @NotNull @Size(max = 2) private java.util.List<@NotNull(message = "élément nul") Item> items;
+                    @NotNull private Item principal;
+                }
+                """);
+        source("Dto", """
+                @CopieContraintes(Source.class)
+                public class Dto { public java.util.List<ItemDto> items; public ItemDto principal; }
+                """);
+        compile();
+        assertEquals(2, process());
+        byte[] first = Files.readAllBytes(classes().resolve("exemple/Dto.class"));
+        process();
+        assertArrayEquals(first, Files.readAllBytes(classes().resolve("exemple/Dto.class")));
+        try (var loader = loader(); var factory = jakarta.validation.Validation.buildDefaultValidatorFactory()) {
+            Class<?> dto = loader.loadClass("exemple.Dto");
+            VerificationCopieDemarrage.verifier(dto);
+            var items = dto.getDeclaredField("items");
+            assertEquals(2, items.getAnnotation(jakarta.validation.constraints.Size.class).max());
+            var element = ((java.lang.reflect.AnnotatedParameterizedType) items.getAnnotatedType()).getAnnotatedActualTypeArguments()[0];
+            assertEquals("élément nul", element.getAnnotation(jakarta.validation.constraints.NotNull.class).message());
+            // Forme recommandée par Hibernate Validator : List<@Valid ItemDto>, pas @Valid sur la liste.
+            assertNotNull(element.getAnnotation(jakarta.validation.Valid.class));
+            assertNull(items.getAnnotation(jakarta.validation.Valid.class));
+            assertNotNull(dto.getDeclaredField("principal").getAnnotation(jakarta.validation.Valid.class));
+
+            Class<?> itemDto = loader.loadClass("exemple.ItemDto");
+            var vide = itemDto.getConstructor();
+            Object instance = dto.getConstructor().newInstance();
+            items.set(instance, new ArrayList<>(Arrays.asList(vide.newInstance(), null, vide.newInstance())));
+            dto.getDeclaredField("principal").set(instance, vide.newInstance());
+            var chemins = factory.getValidator().validate(instance).stream().map(v -> v.getPropertyPath().toString()).sorted().toList();
+            // Taille de la liste, élément nul, intérieur de chaque élément (@Valid), objet seul (@Valid).
+            assertEquals(List.of("items", "items[0].texte", "items[1].<list element>", "items[2].texte", "principal.texte"), chemins);
+        }
+    }
+
+    @Test
+    void sameTypeElementRulesAreCopiedAndLocallyReplaceable() throws Exception {
+        source("Source", "class Source { private java.util.List<@NotNull @Size(max = 3) String> tags; }");
+        source("Dto", """
+                @CopieContraintes(Source.class)
+                public class Dto { private java.util.List<@Size(max = 9) String> tags; private java.util.List<String> autres; }
+                """);
+        source("Autre", "@CopieContraintes(Source.class) public class Autre { private java.util.List<String> tags; }");
+        compile(); process();
+        try (var loader = loader()) {
+            for (String nom : List.of("exemple.Dto", "exemple.Autre")) {
+                Class<?> type = loader.loadClass(nom);
+                VerificationCopieDemarrage.verifier(type);
+                var element = ((java.lang.reflect.AnnotatedParameterizedType) type.getDeclaredField("tags").getAnnotatedType())
+                        .getAnnotatedActualTypeArguments()[0];
+                assertNotNull(element.getAnnotation(jakarta.validation.constraints.NotNull.class));
+                assertEquals(nom.endsWith("Dto") ? 9 : 3, element.getAnnotationsByType(jakarta.validation.constraints.Size.class)[0].max());
+                assertEquals(1, element.getAnnotationsByType(jakarta.validation.constraints.Size.class).length);
+                assertNull(type.getDeclaredField("tags").getAnnotation(jakarta.validation.Valid.class));
+            }
+        }
+    }
+
+    @Test
+    void validIsAddedOnlyForCopiedDtosAndNeverTwice() throws Exception {
+        source("Item", "class Item { @NotNull private String texte; }");
+        source("ItemDto", "@CopieContraintes(Item.class) public class ItemDto { private String texte; }");
+        source("LibreDto", "public class LibreDto { private String texte; }");
+        source("Source", "class Source { @Size(max = 2) private java.util.List<Item> items; private java.util.List<Item> autres; private java.util.List<Item> sans; }");
+        source("Dto", """
+                @CopieContraintes(Source.class) public class Dto {
+                    @Valid private java.util.List<ItemDto> items;
+                    @CopieContraintes.Exclude private java.util.List<ItemDto> autres;
+                    @CopieContraintes.Exclude private java.util.List<LibreDto> sans;
+                }
+                """);
+        compile(); process();
+        try (var loader = loader()) {
+            Class<?> dto = loader.loadClass("exemple.Dto");
+            VerificationCopieDemarrage.verifier(dto);
+            assertEquals(1, Arrays.stream(dto.getDeclaredField("items").getAnnotations()).filter(a -> a instanceof jakarta.validation.Valid).count());
+            assertNotNull(dto.getDeclaredField("items").getAnnotation(jakarta.validation.constraints.Size.class));
+            assertNull(dto.getDeclaredField("autres").getAnnotation(jakarta.validation.Valid.class));
+            var element = ((java.lang.reflect.AnnotatedParameterizedType) dto.getDeclaredField("items").getAnnotatedType()).getAnnotatedActualTypeArguments()[0];
+            assertNull(element.getAnnotation(jakarta.validation.Valid.class), "@Valid de la propriété couvre déjà le premier niveau");
+        }
+        // Un DTO qui n'est pas copié depuis Item ne correspond pas : seule la règle de la liste passe, pas de @Valid deviné.
+        source("Dto", "@CopieContraintes(Source.class) public class Dto { private java.util.List<LibreDto> items; }");
+        compile(); process();
+        try (var loader = loader()) {
+            var items = loader.loadClass("exemple.Dto").getDeclaredField("items");
+            assertNotNull(items.getAnnotation(jakarta.validation.constraints.Size.class));
+            assertNull(items.getAnnotation(jakarta.validation.Valid.class));
+            var element = ((java.lang.reflect.AnnotatedParameterizedType) items.getAnnotatedType()).getAnnotatedActualTypeArguments()[0];
+            assertNull(element.getAnnotation(jakarta.validation.Valid.class));
+        }
+    }
+
+    @Test
+    void rejectsCustomConstraintsBetweenATypeAndItsCopiedDto() throws Exception {
+        source("Liste", """
+                @Constraint(validatedBy = {})
+                @java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME)
+                @java.lang.annotation.Target(java.lang.annotation.ElementType.FIELD)
+                public @interface Liste {
+                    String message() default "liste";
+                    Class<?>[] groups() default {};
+                    Class<? extends Payload>[] payload() default {};
+                }
+                """);
+        source("Item", "class Item { private String texte; }");
+        source("ItemDto", "@CopieContraintes(Item.class) public class ItemDto { private String texte; }");
+        source("Source", "class Source { @Liste private java.util.List<Item> items; }");
+        source("Dto", "@CopieContraintes(Source.class) public class Dto { private java.util.List<ItemDto> items; }");
+        compile();
+        assertTrue(assertThrows(IllegalArgumentException.class, this::process).getMessage().contains("Contrainte non standard @Liste"));
+    }
+
+    @Test
+    void elementIncludeCopiesAnotherClassFieldOnEachElementAndContainerRulesPass() throws Exception {
+        source("Tag", "class Tag { @NotNull @Size(min = 1, max = 5) private String nom; }");
+        source("Lien", "class Lien { private Tag tag; }");
+        source("Source", "class Source { @NotNull @Size(max = 2) private java.util.List<Lien> tags; }");
+        source("Dto", """
+                @CopieContraintes(Source.class)
+                public class Dto { public java.util.List<@CopieContraintes.Include(source = Tag.class, sourceField = "nom") String> tags; }
+                """);
+        compile(); process();
+        byte[] first = Files.readAllBytes(classes().resolve("exemple/Dto.class"));
+        process();
+        assertArrayEquals(first, Files.readAllBytes(classes().resolve("exemple/Dto.class")));
+        try (var loader = loader(); var factory = jakarta.validation.Validation.buildDefaultValidatorFactory()) {
+            Class<?> dto = loader.loadClass("exemple.Dto");
+            VerificationCopieDemarrage.verifier(dto);
+            var tags = dto.getDeclaredField("tags");
+            // Même conteneur (List), éléments différents (Lien, String) : les règles de la liste passent.
+            assertEquals(2, tags.getAnnotation(jakarta.validation.constraints.Size.class).max());
+            Object instance = dto.getConstructor().newInstance();
+            tags.set(instance, new ArrayList<>(Arrays.asList("ok", "", null)));
+            var chemins = factory.getValidator().validate(instance).stream().map(v -> v.getPropertyPath().toString()).sorted().toList();
+            assertEquals(List.of("tags", "tags[1].<list element>", "tags[2].<list element>"), chemins);
+        }
+        String report = Files.readString(sources().resolve("exemple/Dto.java"));
+        assertFalse(report.contains("    String nom"), "Tag.nom n'est pas une source principale : absent du rapport");
+        // La classe nommée par Include(source = …) compte dans l'empreinte : la modifier seule est détecté au démarrage.
+        source("Tag", "class Tag { @NotNull @Size(min = 1, max = 9) private String nom; }");
+        compileOne("Tag");
+        try (var loader = loader()) {
+            assertThrows(IllegalStateException.class, () -> VerificationCopieDemarrage.verifier(loader.loadClass("exemple.Dto")));
+        }
+    }
+
+    @Test
+    void withoutSourceClassesOnlyIncludesNamingTheirClassAreCopied() throws Exception {
+        source("Personne", "class Personne { @NotNull @Email private String mail; @NotNull private String pseudo; }");
+        source("Dto", """
+                @CopieContraintes public class Dto {
+                    @CopieContraintes.Include(source = Personne.class, sourceField = "mail") private String adresse;
+                    private String pseudo;
+                }
+                """);
+        compile(); process();
+        try (var loader = loader()) {
+            Class<?> dto = loader.loadClass("exemple.Dto");
+            VerificationCopieDemarrage.verifier(dto);
+            assertNotNull(dto.getDeclaredField("adresse").getAnnotation(jakarta.validation.constraints.Email.class));
+            assertNull(dto.getDeclaredField("pseudo").getAnnotation(jakarta.validation.constraints.NotNull.class));
+        }
+        source("Dto", "@CopieContraintes public class Dto { @CopieContraintes.Include(sourceField = \"mail\") private String adresse; }");
+        compile();
+        assertTrue(assertThrows(IllegalArgumentException.class, this::process).getMessage().contains("aucune classe"));
+    }
+
+    @Test
+    void rejectsInvalidElementIncludesAndElementRulesOnDifferentContainers() throws Exception {
+        source("Tag", "class Tag { @NotNull private String nom; }");
+        source("Source", "class Source { private java.util.List<Tag> tags; @Email private java.util.List<Tag> mails; }");
+        String[] dtos = {
+                "@CopieContraintes.Exclude private java.util.List<@CopieContraintes.Include(source = Tag.class, sourceField = \"nom\") String> tags;",
+                "private java.util.List<@CopieContraintes.Include(source = Tag.class) String> tags;",
+                "private java.util.List<@CopieContraintes.Include(source = Tag.class, sourceField = \"absent\") String> tags;",
+                "private java.util.List<String> mails;",
+        };
+        String[] messages = {"contradictoires", "sourceField obligatoire", "introuvable : Tag.absent", "seules @NotNull, @Null, @Size et @NotEmpty"};
+        for (int i = 0; i < dtos.length; i++) {
+            source("Dto", "@CopieContraintes(Source.class) public class Dto { " + dtos[i] + " }");
+            compile();
+            String message = assertThrows(IllegalArgumentException.class, this::process).getMessage();
+            assertTrue(message.contains(messages[i]), message);
+        }
+    }
+
+    @Test
+    void validWrittenOnThePropertyDoesNotPreventDeeperCascades() throws Exception {
+        source("Item", "class Item { @NotNull private String texte; }");
+        source("ItemDto", "@CopieContraintes(Item.class) public class ItemDto { public String texte; }");
+        source("Source", "class Source { private java.util.List<java.util.List<Item>> grilles; private java.util.Map<Item, Item> paires; }");
+        source("Dto", """
+                @CopieContraintes(Source.class) public class Dto {
+                    @Valid public java.util.List<java.util.List<ItemDto>> grilles;
+                    @Valid public java.util.Map<ItemDto, ItemDto> paires;
+                }
+                """);
+        compile(); process();
+        try (var loader = loader(); var factory = jakarta.validation.Validation.buildDefaultValidatorFactory()) {
+            Class<?> dto = loader.loadClass("exemple.Dto");
+            VerificationCopieDemarrage.verifier(dto);
+            Class<?> item = loader.loadClass("exemple.ItemDto");
+            Object instance = dto.getConstructor().newInstance();
+            dto.getDeclaredField("grilles").set(instance, List.of(List.of(item.getConstructor().newInstance())));
+            dto.getDeclaredField("paires").set(instance, Map.of(item.getConstructor().newInstance(), item.getConstructor().newInstance()));
+            var chemins = factory.getValidator().validate(instance).stream()
+                    .map(v -> v.getPropertyPath().toString().replaceAll("\\[exemple[^\\]]*]", "[]")).sorted().toList();
+            // Liste de listes : @Valid ajouté au 2e niveau. Map : valeurs couvertes par la propriété, clés ajoutées.
+            assertEquals(List.of("grilles[0].<list element>[0].texte", "paires<K>[].texte", "paires[].texte"), chemins);
+        }
+    }
+
+    @Test
+    void getterWithoutFieldWhoseOnlyRuleIsOnElementsIsCopied() throws Exception {
+        source("Source", "class Source { public java.util.List<@NotNull String> getTags() { return null; } }");
+        source("Dto", "@CopieContraintes(Source.class) public class Dto { public java.util.List<String> tags; }");
+        compile(); process();
+        try (var loader = loader(); var factory = jakarta.validation.Validation.buildDefaultValidatorFactory()) {
+            Class<?> dto = loader.loadClass("exemple.Dto");
+            VerificationCopieDemarrage.verifier(dto);
+            Object instance = dto.getConstructor().newInstance();
+            dto.getDeclaredField("tags").set(instance, new ArrayList<>(Arrays.asList("a", null)));
+            var chemins = factory.getValidator().validate(instance).stream().map(v -> v.getPropertyPath().toString()).toList();
+            assertEquals(List.of("tags[1].<list element>"), chemins);
+        }
+    }
+
+    @Test
+    void interfaceGetterRulesAreCopiedWithGenericTypesAndCountInTheFingerprint() throws Exception {
+        source("Nomme", "interface Nomme<T> { @NotBlank String getNom(); java.util.List<@NotNull T> getValeurs(); T getSans(); }");
+        source("Base", "abstract class Base implements Nomme<Long> { }");
+        source("Source", """
+                class Source extends Base implements Nomme<Long> {
+                    @Size(max = 5) private String nom;
+                    private java.util.List<Long> valeurs;
+                    public String getNom() { return nom; }
+                    public java.util.List<Long> getValeurs() { return valeurs; }
+                    public Long getSans() { return null; }
+                }
+                """);
+        source("Dto", "@CopieContraintes(Source.class) public class Dto { public String nom; public java.util.List<Long> valeurs; }");
+        compile(); process();
+        byte[] first = Files.readAllBytes(classes().resolve("exemple/Dto.class"));
+        process();
+        assertArrayEquals(first, Files.readAllBytes(classes().resolve("exemple/Dto.class")));
+        try (var loader = loader(); var factory = jakarta.validation.Validation.buildDefaultValidatorFactory()) {
+            Class<?> dto = loader.loadClass("exemple.Dto");
+            VerificationCopieDemarrage.verifier(dto);
+            assertEquals(5, dto.getDeclaredField("nom").getAnnotation(jakarta.validation.constraints.Size.class).max());
+            Object instance = dto.getConstructor().newInstance();
+            dto.getDeclaredField("nom").set(instance, " ");
+            dto.getDeclaredField("valeurs").set(instance, new ArrayList<>(Arrays.asList(1L, null)));
+            var chemins = factory.getValidator().validate(instance).stream().map(v -> v.getPropertyPath().toString()).sorted().toList();
+            assertEquals(List.of("nom", "valeurs[1].<list element>"), chemins);
+        }
+        String report = Files.readString(sources().resolve("exemple/Dto.java"));
+        assertFalse(report.contains("sans"), "Getter d'interface sans règle : pas une propriété à signaler");
+        // Modifier l'interface seule est détecté au démarrage.
+        source("Nomme", "interface Nomme<T> { @NotBlank @Size(max = 2) String getNom(); java.util.List<@NotNull T> getValeurs(); T getSans(); }");
+        compileOne("Nomme");
+        try (var loader = loader()) {
+            assertThrows(IllegalStateException.class, () -> VerificationCopieDemarrage.verifier(loader.loadClass("exemple.Dto")));
+        }
+    }
+
 }
 
 /** Petit projet Java isolé, partagé par les tests de copie et de rechargement. */

@@ -58,17 +58,32 @@ public class VerificationCopieDemarrage implements SmartInitializingSingleton {
                 String descriptor = item.substring(separator + 1);
                 java.lang.reflect.AnnotatedElement member;
                 java.util.List<org.objectweb.asm.tree.AnnotationNode> visible, invisible;
+                var types = new java.util.ArrayList<org.objectweb.asm.tree.TypeAnnotationNode>();
                 if (name.endsWith("()")) {
                     String getter = name.substring(0, name.length() - 2);
                     member = dto.getDeclaredMethod(getter);
                     var compiled = node.methods.stream().filter(m -> m.name.equals(getter) && m.desc.startsWith("()")).findFirst().orElseThrow();
                     visible = compiled.visibleAnnotations;
                     invisible = compiled.invisibleAnnotations;
+                    if (compiled.visibleTypeAnnotations != null) types.addAll(compiled.visibleTypeAnnotations);
+                    if (compiled.invisibleTypeAnnotations != null) types.addAll(compiled.invisibleTypeAnnotations);
                 } else {
                     member = dto.getDeclaredField(name);
                     var compiled = node.fields.stream().filter(f -> f.name.equals(name)).findFirst().orElseThrow();
                     visible = compiled.visibleAnnotations;
                     invisible = compiled.invisibleAnnotations;
+                    if (compiled.visibleTypeAnnotations != null) types.addAll(compiled.visibleTypeAnnotations);
+                    if (compiled.invisibleTypeAnnotations != null) types.addAll(compiled.invisibleTypeAnnotations);
+                }
+                // Élément d'une liste, « membre|chemin|descripteur » : présence vérifiée dans le bytecode chargé.
+                int element = descriptor.indexOf('|');
+                if (element >= 0) {
+                    String chemin = descriptor.substring(0, element);
+                    String type = descriptor.substring(element + 1);
+                    if (types.stream().noneMatch(a -> a.typePath != null && a.typePath.toString().equals(chemin) && a.desc.equals(type))) {
+                        throw new IllegalStateException("Annotation d'élément attendue absente : " + dto.getName() + "." + name);
+                    }
+                    continue;
                 }
                 boolean present = MoteurCopieContraintes.find(visible, descriptor) != null
                         || MoteurCopieContraintes.find(invisible, descriptor) != null;

@@ -3,6 +3,7 @@ package cdad.projet.recettecuisine.persistance.entities.associations;
 import cdad.projet.recettecuisine.persistance.entities.Personne;
 import cdad.projet.recettecuisine.persistance.entities.recette.Recette;
 import cdad.projet.recettecuisine.persistance.commons.BaseCompositePersistable;
+import cdad.projet.recettecuisine.persistance.commons.Horodatage;
 import cdad.projet.recettecuisine.persistance.commons.CompositeId2Long;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.Max;
@@ -67,6 +68,6 @@ public class Avis extends BaseCompositePersistable<CompositeId2Long> {
     @PrePersist
     @PreUpdate
     private void dater() {
-        dateAvis = Instant.now();
+        dateAvis = Horodatage.maintenant();
     }
 }

@@ -39,14 +39,9 @@ public class Consultation extends BaseCompositePersistable<CompositeId2Long> {
     @JoinColumn(name = "recette_id", nullable = false, foreignKey = @ForeignKey(name = "fk_consultations_recette"))
     private Recette recette;
 
-    /** Dernière fois que la personne a regardé la recette (une seule ligne par personne et par recette). */
+    /** Dernière fois que la personne a regardé la recette (une seule ligne par personne et par recette), écrite par ConsultationRepository.enregistrerVue. */
     @NotNull(message = "La date de la vue est obligatoire.")
     @Column(name = "date_derniere_vue", nullable = false)
     @ToString.Include
     private Instant dateDerniereVue;
-
-    /** Première vue ou retour sur la recette : seule la date change. */
-    public void enregistrerVue() {
-        dateDerniereVue = Instant.now();
-    }
 }

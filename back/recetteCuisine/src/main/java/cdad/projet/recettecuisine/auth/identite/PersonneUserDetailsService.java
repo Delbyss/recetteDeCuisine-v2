@@ -27,7 +27,7 @@ public class PersonneUserDetailsService implements UserDetailsService {
                 .orElseThrow(() -> new UsernameNotFoundException("Identifiants invalides."));
     }
 
-    /** Rechargement du compte à chaque requête Bearer : suppression/archivage prennent effet immédiatement. */
+    /** Rechargement du compte à chaque requête Bearer : un compte disparu est refusé tout de suite (401). */
     @Transactional(readOnly = true)
     public PersonnePrincipal loadById(Long id) {
         return personnes.findById(id).map(PersonnePrincipal::new)

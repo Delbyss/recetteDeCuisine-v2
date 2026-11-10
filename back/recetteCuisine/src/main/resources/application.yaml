@@ -45,6 +45,10 @@ spring:
       max-file-size: 6MB
       max-request-size: 7MB
 
+springdoc:
+  # Documentation seulement : les réponses sont décrites en JSON au lieu de « */* » (n'importe quel format).
+  default-produces-media-type: application/json
+
 app:
   images:
     directory: ${IMAGE_DIRECTORY:.data/images}
@@ -58,3 +62,6 @@ app:
     refresh-ttl: 7d
     # Activer sous HTTPS en déploiement ; Secure est aussi activé sur une requête HTTPS directe.
     secure-cookie: ${AUTH_COOKIE_SECURE:false}
+  jeu-essai:
+    # Données de démonstration créées au démarrage si la base est vide (comptes : voir init/JeuEssai).
+    enabled: ${JEU_ESSAI:true}

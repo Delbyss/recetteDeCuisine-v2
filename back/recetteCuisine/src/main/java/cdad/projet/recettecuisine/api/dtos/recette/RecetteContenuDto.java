@@ -8,6 +8,6 @@ public interface RecetteContenuDto {
     List<EtapeRecetteDto> getEtapes();
     List<UstensileRecetteDto> getUstensiles();
 
-    /** Noms des tags : un tag absent est créé (même règle que POST /tags/). */
+    /** Noms des tags : un tag absent est créé. */
     List<String> getTags();
 }

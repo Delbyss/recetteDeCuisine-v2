@@ -105,6 +105,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     /** Liste fermée (sealed) : un nouveau type d'exception métier sans statut ne compile pas. */
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ProblemDetail> business(BusinessException error) {
+        // Erreur sur un champ précis (ex. « tags[2] ») : même forme qu'une erreur de validation, le front sait où l'afficher.
+        if (error instanceof BadRequestException bad && bad.getChamp() != null) {
+            return new ResponseEntity<>(validationProblem(List.of(new InputError(bad.getChamp(), bad.getMessage()))),
+                    headers(HttpHeaders.EMPTY), HttpStatus.BAD_REQUEST);
+        }
         HttpStatus status = switch (error) {
             case BadRequestException ignored -> HttpStatus.BAD_REQUEST;
             case ForbiddenException ignored -> HttpStatus.FORBIDDEN;

@@ -1,11 +1,11 @@
 package cdad.projet.recettecuisine.api.dtos.img;
 
+import cdad.projet.recettecuisine.api.dtos.commons.IdPlausible;
 import cdad.projet.recettecuisine.api.dtos.commons.DtoBase;
 import cdad.projet.recettecuisine.persistance.entities.Img;
 import cdad.projet.recettecuisine.persistance.enums.RoleImage;
 import cdad.projet.recettecuisine.persistance.enums.TypeImage;
 import cdad.projet.recettecuisine.utils.copiecontraintes.CopieContraintes;
-import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.NotNull;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.Instant;
@@ -17,7 +17,7 @@ import lombok.Setter;
 @Setter
 @CopieContraintes(Img.class)
 public class ImgLectureDto extends DtoBase {
-    @Positive(message = "L'identifiant du propriétaire doit être positif.")
+    @IdPlausible
     @CopieContraintes.Include(sourceField = "proprietaire", only = {NotNull.class})
     private Long proprietaireId;
 

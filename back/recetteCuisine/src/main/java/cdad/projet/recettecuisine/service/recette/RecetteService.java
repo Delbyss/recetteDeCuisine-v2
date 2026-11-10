@@ -15,7 +15,7 @@ import java.util.function.Supplier;
 public interface RecetteService extends Service<Recette, Long> {
     /**
      * Contenu envoyé avec la recette : une liste null reste inchangée (PATCH), sinon elle remplace toute l'ancienne.
-     * Tags par leur nom : créés s'ils n'existent pas.
+     * Tags par leur nom : créés s'ils n'existent pas, supprimés de la base quand plus aucune recette ne les utilise.
      */
     record Contenu(List<Ingredient> ingredients, List<Etape> etapes, List<Ustensile> ustensiles, List<String> tags) {
         boolean vide() { return ingredients == null && etapes == null && ustensiles == null && tags == null; }
@@ -30,6 +30,6 @@ public interface RecetteService extends Service<Recette, Long> {
     /** 409 si la recette a déjà reçu un avis : son contenu (étapes, ingrédients, ustensiles, tags) est figé. */
     void requireContenuModifiable(Recette recette);
 
-    /** Les recettes de cet auteur visibles pour moi (?auteurId= de la liste). */
-    Page<Recette> findByAuteur(Long auteurId, Pageable pageable);
+    /** Les recettes visibles pour moi, filtrées par auteur et/ou par nom de tag (null = pas de filtre). */
+    Page<Recette> rechercher(Long auteurId, String tag, Pageable pageable);
 }

@@ -1,6 +1,6 @@
 package cdad.projet.recettecuisine.api.dtos.associations.avis;
 
-import cdad.projet.recettecuisine.api.config.openapi.GlobalSchema;
+import cdad.projet.recettecuisine.api.config.documentation.GlobalSchema;
 import cdad.projet.recettecuisine.api.dtos.commons.DtoVersionnage;
 import cdad.projet.recettecuisine.persistance.entities.associations.Avis;
 import cdad.projet.recettecuisine.utils.copiecontraintes.CopieContraintes;

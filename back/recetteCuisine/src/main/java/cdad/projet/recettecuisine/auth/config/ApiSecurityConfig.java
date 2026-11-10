@@ -45,13 +45,11 @@ public class ApiSecurityConfig {
                 .sessionManagement(config -> config.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .requestCache(config -> config.disable())
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/me/", "/api/v1/consultations/**", "/api/v1/favoris/**",
-                                "/api/v1/recettes/*/favori/").authenticated()
+                        .requestMatchers(HttpMethod.GET, RoutesSecurite.GET_PROTEGES.toArray(String[]::new)).authenticated()
                         .requestMatchers(HttpMethod.GET, DOCUMENTATION).permitAll()
                         .requestMatchers(HttpMethod.HEAD, DOCUMENTATION).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/**").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/personnes/", "/api/v1/auth/login/",
-                                "/api/v1/auth/refresh/", "/api/v1/auth/logout/").permitAll()
+                        .requestMatchers(HttpMethod.POST, RoutesSecurite.POST_PUBLICS.toArray(String[]::new)).permitAll()
                         .anyRequest().authenticated())
                 .logout(config -> config.disable())
                 // Instances internes à cette chaîne : pas d'enregistrement servlet en doublon par Boot.

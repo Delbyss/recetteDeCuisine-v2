@@ -1,8 +1,8 @@
 package cdad.projet.recettecuisine.api.dtos.recette;
 
+import cdad.projet.recettecuisine.api.dtos.commons.IdPlausible;
 import cdad.projet.recettecuisine.persistance.entities.recette.Ustensile;
 import cdad.projet.recettecuisine.utils.copiecontraintes.CopieContraintes;
-import jakarta.validation.constraints.Positive;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -11,7 +11,7 @@ import lombok.Setter;
 @CopieContraintes(Ustensile.class)
 public class UstensileRecetteDto implements ElementRecetteDto {
     @CopieContraintes.Exclude
-    @Positive(message = "L'identifiant de l'ustensile doit être positif.")
+    @IdPlausible
     private Long id;
 
     private String texte;

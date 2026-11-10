@@ -1,8 +1,10 @@
 package cdad.projet.recettecuisine.api.dtos.associations.commentaire;
 
+import cdad.projet.recettecuisine.persistance.commons.Contraintes;
 import cdad.projet.recettecuisine.persistance.entities.associations.Commentaire;
 import cdad.projet.recettecuisine.utils.copiecontraintes.CopieContraintes;
-import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -12,7 +14,8 @@ import lombok.Setter;
 @CopieContraintes(Commentaire.class)
 public class CommentaireEcritureDto {
     /** Obligatoire à l'envoi ; l'entité l'accepte null seulement une fois le commentaire supprimé. */
-    @NotBlank(message = "Le commentaire est obligatoire.")
+    @NotNull(message = "Le commentaire est obligatoire.")
+    @Pattern(regexp = Contraintes.PLUSIEURS_LIGNES, message = "Le commentaire ne doit pas être vide.")
     private String texte;
 }
 

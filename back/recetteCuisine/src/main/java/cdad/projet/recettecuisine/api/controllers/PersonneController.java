@@ -24,8 +24,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import tools.jackson.databind.JsonNode;
 
-/** CRUD des personnes et inscription avec hachage du mot de passe. */
-/** Pas de suppression de compte dans ce TP (recettes, avis, images et jetons en dépendent) : route retirée. */
+/**
+ * Profils publics (pseudo, image) et inscription avec hachage du mot de passe ; le mail n'est lisible que par
+ * /auth/me/. Pas de suppression de compte dans ce TP (recettes, avis, images et jetons en dépendent).
+ */
 @RestController
 @RequestMapping("/api/v1/personnes/")
 public class PersonneController extends CrudControllerSupport<Personne, Long, PersonneEcritureDto, PersonneModificationDto, PersonneLectureDto> {

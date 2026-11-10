@@ -14,9 +14,6 @@ import cdad.projet.recettecuisine.persistance.entities.recette.Etape;
 import cdad.projet.recettecuisine.persistance.entities.recette.Ustensile;
 import cdad.projet.recettecuisine.api.dtos.recette.EtapeRecetteDto;
 import cdad.projet.recettecuisine.api.dtos.recette.IngredientRecetteDto;
-import cdad.projet.recettecuisine.api.dtos.recette.RecetteEcritureDto;
-import cdad.projet.recettecuisine.api.dtos.recette.RecetteLectureDto;
-import cdad.projet.recettecuisine.api.dtos.recette.RecetteModificationDto;
 import cdad.projet.recettecuisine.api.dtos.recette.RecetteResumeDto;
 import cdad.projet.recettecuisine.api.dtos.recette.UstensileRecetteDto;
 import cdad.projet.recettecuisine.api.dtos.recette.RecetteContenuDto;
@@ -59,6 +56,7 @@ public interface RecetteMapper extends EntityDtoMapper<Recette, RecetteEcritureD
     @Mapping(target = "id", source = "tag.id")
     @Mapping(target = "version", source = "tag.version")
     @Mapping(target = "nom", source = "tag.nom")
+    @Mapping(target = "nombreRecettesPubliques", source = "tag.nombreRecettesPubliques")
     TagLectureDto toTagDto(RecetteTag lien);
 
     /** Listes envoyées → nouveaux éléments (id envoyé ignoré : la liste remplace l'ancienne) ; null reste null. */

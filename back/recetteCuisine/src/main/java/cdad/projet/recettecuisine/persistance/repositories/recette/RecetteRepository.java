@@ -20,15 +20,19 @@ public interface RecetteRepository extends BaseRepository<Recette, Long> {
     @Query("select r from Recette r where r.id = :id and " + VISIBLE)
     Optional<Recette> findVisible(@Param("id") Long id, @Param("moi") Long moi);
 
-    /** L'auteur est chargé dans la même requête (son pseudo est dans la liste) : pas une requête par recette. */
+    /**
+     * Les recettes visibles pour moi, avec deux filtres facultatifs (null = pas de filtre) :
+     * - auteurId : les recettes de cet auteur (toutes les miennes, seulement les publiques d'un autre) ;
+     * - tag : les recettes qui ont ce tag (nom déjà normalisé, « Dessert »). Une recette devenue privée sort
+     *   simplement du résultat (page vide), le tag lui-même reste tant qu'une recette l'utilise.
+     * L'auteur est chargé dans la même requête (son pseudo est dans la liste) : pas une requête par recette.
+     */
     @EntityGraph(attributePaths = "auteur")
-    @Query("select r from Recette r where " + VISIBLE)
-    Page<Recette> findAllVisible(@Param("moi") Long moi, Pageable pageable);
-
-    /** Les recettes d'un auteur visibles pour moi : toutes les miennes, seulement les publiques d'un autre. */
-    @EntityGraph(attributePaths = "auteur")
-    @Query("select r from Recette r where r.auteur.id = :auteurId and " + VISIBLE)
-    Page<Recette> findAllVisibleByAuteur(@Param("auteurId") Long auteurId, @Param("moi") Long moi, Pageable pageable);
+    @Query("select r from Recette r where " + VISIBLE
+            + " and (:auteurId is null or r.auteur.id = :auteurId)"
+            + " and (:tag is null or exists (select 1 from RecetteTag rt where rt.recette = r and rt.tag.nom = :tag))")
+    Page<Recette> rechercher(@Param("auteurId") Long auteurId, @Param("tag") String tag, @Param("moi") Long moi,
+            Pageable pageable);
 
     /** Mes recettes favorites, encore visibles pour moi (une recette d'un autre repassée en privé disparaît). */
     @EntityGraph(attributePaths = "auteur")
