@@ -1,7 +1,7 @@
 package cdad.projet.recettecuisine.api.dtos.personne;
 
 import cdad.projet.recettecuisine.api.dtos.commons.IdPlausible;
-import cdad.projet.recettecuisine.api.config.json.TexteBrut;
+import cdad.projet.recettecuisine.api.jackson.TexteBrut;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;

@@ -4,7 +4,7 @@ import org.mapstruct.Context;
 import org.mapstruct.MappingTarget;
 
 /**
- * Contrats indépendants ; PUT et PATCH assemblé copient les nulls éditables.
+ * Contrats indépendants ; PUT copie tous les champs éditables (null compris), PATCH seulement les champs envoyés.
  * @param <E> entité persistée
  * @param <W> DTO d'écriture complète
  * @param <P> DTO de modification partielle
@@ -12,9 +12,8 @@ import org.mapstruct.MappingTarget;
  */
 public interface EntityDtoMapper<E, W, P, L> {
     L toDto(E entity);
-    P toModificationDto(E entity);
     E toEntity(W request, @Context EntityReferences references);
     void replace(W request, @MappingTarget E entity, @Context EntityReferences references);
-    /** Reçoit l'état assemblé, jamais un DTO partiel non initialisé. */
+    /** Ne recopie que les champs envoyés (DTO SuiviChamps + ConditionsPatch) ; un null envoyé efface. */
     void patch(P request, @MappingTarget E entity, @Context EntityReferences references);
 }

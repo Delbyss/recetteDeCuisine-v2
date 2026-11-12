@@ -1,7 +1,7 @@
 package cdad.projet.recettecuisine.api.dtos.recette;
 
 import cdad.projet.recettecuisine.api.dtos.commons.IdPlausible;
-import cdad.projet.recettecuisine.api.dtos.commons.DtoBase;
+import cdad.projet.recettecuisine.api.dtos.commons.DtoModification;
 import cdad.projet.recettecuisine.persistance.entities.recette.Recette;
 import cdad.projet.recettecuisine.persistance.entities.recette.Tag;
 import cdad.projet.recettecuisine.persistance.enums.Categorie;
@@ -14,12 +14,15 @@ import java.util.List;
 import lombok.Getter;
 import lombok.Setter;
 
-/** Contrat PATCH : propriétés facultatives dans le schéma, contraintes métier conservées. */
+/**
+ * Contrat PATCH : propriétés facultatives dans le schéma, contraintes métier conservées.
+ * Retient les champs envoyés (DtoModification) : seuls ceux-là sont validés puis recopiés dans l'entité.
+ */
 @GlobalSchema(requiredMode = Schema.RequiredMode.NOT_REQUIRED)
 @Getter
 @Setter
 @CopieContraintes(Recette.class)
-public class RecetteModificationDto extends DtoBase implements RecetteContenuDto {
+public class RecetteModificationDto extends DtoModification implements RecetteContenuDto {
     private String titre;
 
     private String description;
@@ -55,9 +58,10 @@ public class RecetteModificationDto extends DtoBase implements RecetteContenuDto
 /*
 ================ RAPPORT DE COPIE ================
 Source : cdad.projet.recettecuisine.persistance.entities.recette.Recette
-Compilation : 05/11/2026 14:16:11
+Compilation : 10/11/2026 17:02:02
 
 --- ATTRIBUTS SOURCE NON PRIS EN COMPTE PAR LA COPIE ---
+    Long id
     Personne auteur
     Instant datePublication
     long nombreVues
@@ -69,6 +73,6 @@ Compilation : 05/11/2026 14:16:11
     List<Favori> favoris
 
 --- NOUVEAUX ATTRIBUTS DTO SANS CORRESPONDANCE SOURCE ---
-    (aucun)
+    Set<String> champsEnvoyes
 ============== FIN DU RAPPORT ===================
 */

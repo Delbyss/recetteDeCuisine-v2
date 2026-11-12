@@ -48,7 +48,7 @@ public class DocumentationApiConfiguration {
 
     /**
      * Appelé une fois sur le document complet. Un seul bean pour imposer l'ordre des étapes :
-     * {@link ErreursDoc} lit les cadenas posés par {@link SecuriteDoc} pour ajouter 401 et 403.
+     * {@link StatutsErreurDoc} lit les cadenas posés par {@link SecuriteDoc} pour ajouter 401 et 403.
      *
      * @return le traitement appliqué au document généré
      */
@@ -57,7 +57,7 @@ public class DocumentationApiConfiguration {
         List<OpenApiCustomizer> etapes = List.of(
                 new SecuriteDoc(),       // 1. cadenas (JWT ou cookie) sur les routes protégées
                 new StatutsSuccesDoc(),  // 2. POST 201, DELETE 204
-                new ErreursDoc());       // 3. format ProblemDetail et erreurs possibles (400 à 409)
+                new StatutsErreurDoc());       // 3. format ProblemDetail et erreurs possibles (400 à 409)
         return api -> etapes.forEach(etape -> etape.customise(api));
     }
 }

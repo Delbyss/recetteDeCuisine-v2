@@ -1,7 +1,6 @@
 package cdad.projet.recettecuisine.api.controllers.associations;
 
 import cdad.projet.recettecuisine.api.controllers.commons.CrudControllerSupport;
-import cdad.projet.recettecuisine.api.controllers.commons.PatchSupport;
 import cdad.projet.recettecuisine.api.dtos.associations.avis.AvisEcritureDto;
 import cdad.projet.recettecuisine.api.dtos.associations.avis.AvisLectureDto;
 import cdad.projet.recettecuisine.api.dtos.associations.avis.AvisModificationDto;
@@ -11,8 +10,6 @@ import cdad.projet.recettecuisine.persistance.commons.CompositeId2Long;
 import cdad.projet.recettecuisine.persistance.entities.associations.Avis;
 import cdad.projet.recettecuisine.service.associations.AvisService;
 
-import io.swagger.v3.oas.annotations.media.Content;
-import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
@@ -20,7 +17,6 @@ import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import tools.jackson.databind.JsonNode;
 
 /**
  * Avis d'une recette : une note de 1 à 5 avec un texte facultatif, un seul par personne et par recette.
@@ -32,8 +28,8 @@ import tools.jackson.databind.JsonNode;
 public class AvisController extends CrudControllerSupport<Avis, CompositeId2Long, AvisEcritureDto, AvisModificationDto, AvisLectureDto> {
     private final AvisService avis;
 
-    public AvisController(AvisService service, AvisMapper mapper, EntityReferences references, PatchSupport patches) {
-        super(service, mapper, references, patches);
+    public AvisController(AvisService service, AvisMapper mapper, EntityReferences references) {
+        super(service, mapper, references);
         this.avis = service;
     }
 
@@ -61,9 +57,9 @@ public class AvisController extends CrudControllerSupport<Avis, CompositeId2Long
     }
 
     @PatchMapping(value = "{personneId}/", consumes = "application/json")
-    @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(mediaType = "application/json", schema = @Schema(implementation = AvisModificationDto.class)))
-    public ResponseEntity<AvisLectureDto> patch(@PathVariable Long recetteId, @PathVariable Long personneId, @RequestBody JsonNode request) {
-        return modify(key(personneId, recetteId), request, AvisModificationDto.class);
+    public ResponseEntity<AvisLectureDto> patch(@PathVariable Long recetteId, @PathVariable Long personneId,
+            @Valid @RequestBody AvisModificationDto request) {
+        return modify(key(personneId, recetteId), request);
     }
 
     /** Seul l'auteur de l'avis le supprime ; la recette redevient modifiable si c'était son dernier avis. */

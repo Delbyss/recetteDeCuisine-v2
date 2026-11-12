@@ -84,13 +84,6 @@ public interface RecetteMapper extends EntityDtoMapper<Recette, RecetteEcritureD
     @Mapping(target = "texte", source = "texte")
     Ustensile toUstensile(UstensileRecetteDto dto);
 
-    @Mapping(target = "imgId", source = "img", qualifiedByName = "identifier")
-    @Mapping(target = "ingredients", ignore = true)
-    @Mapping(target = "etapes", ignore = true)
-    @Mapping(target = "ustensiles", ignore = true)
-    @Mapping(target = "tags", ignore = true)
-    RecetteModificationDto toModificationDto(Recette entity);
-
     /** Assemblage initial uniquement : ID/version/dates/auteur/collections ne sont pas copiés. */
     @BeanMapping(ignoreByDefault = true)
     @ChampsEditables
@@ -100,8 +93,12 @@ public interface RecetteMapper extends EntityDtoMapper<Recette, RecetteEcritureD
     @BeanMapping(ignoreByDefault = true)
     void replace(RecetteEcritureDto dto, @MappingTarget Recette entity, @Context EntityReferences references);
 
+    /**
+     * Seuls les champs envoyés sont recopiés (ConditionsPatch) ; un null envoyé efface.
+     * IGNORE : un champ non envoyé ne touche pas l'entité (SET_TO_NULL l'effacerait).
+     */
     @ChampsEditables
-    @BeanMapping(ignoreByDefault = true, nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.SET_TO_NULL)
+    @BeanMapping(ignoreByDefault = true, nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
     void patch(RecetteModificationDto dto, @MappingTarget Recette entity, @Context EntityReferences references);
 
     @Target(ElementType.METHOD)

@@ -22,8 +22,6 @@ public interface AvisMapper extends EntityDtoMapper<Avis, AvisEcritureDto, AvisM
     @Mapping(target = "auteurImgId", source = "personne.img", qualifiedByName = "identifier")
     AvisLectureDto toDto(Avis entity);
 
-    AvisModificationDto toModificationDto(Avis entity);
-
     /** Seulement la note et son texte : AvisService.donner fixe l'auteur (moi) et la recette (chemin). */
     @BeanMapping(ignoreByDefault = true)
     @ChampsEditables
@@ -33,8 +31,12 @@ public interface AvisMapper extends EntityDtoMapper<Avis, AvisEcritureDto, AvisM
     @ChampsEditables
     void replace(AvisEcritureDto dto, @MappingTarget Avis entity, @Context EntityReferences references);
 
+    /**
+     * Seuls les champs envoyés sont recopiés (ConditionsPatch) ; un null envoyé efface.
+     * IGNORE : un champ non envoyé ne touche pas l'entité (SET_TO_NULL l'effacerait).
+     */
     @ChampsEditables
-    @BeanMapping(ignoreByDefault = true, nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.SET_TO_NULL)
+    @BeanMapping(ignoreByDefault = true, nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
     void patch(AvisModificationDto dto, @MappingTarget Avis entity, @Context EntityReferences references);
 
     @Target(ElementType.METHOD)

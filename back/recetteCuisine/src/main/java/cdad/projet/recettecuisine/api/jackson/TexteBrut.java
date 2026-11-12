@@ -1,4 +1,4 @@
-package cdad.projet.recettecuisine.api.config.json;
+package cdad.projet.recettecuisine.api.jackson;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;

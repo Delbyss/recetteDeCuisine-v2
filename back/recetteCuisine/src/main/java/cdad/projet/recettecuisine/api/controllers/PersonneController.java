@@ -1,7 +1,6 @@
 package cdad.projet.recettecuisine.api.controllers;
 
 import cdad.projet.recettecuisine.api.controllers.commons.CrudControllerSupport;
-import cdad.projet.recettecuisine.api.controllers.commons.PatchSupport;
 import cdad.projet.recettecuisine.api.dtos.personne.PersonneEcritureDto;
 import cdad.projet.recettecuisine.api.dtos.personne.PersonneInscriptionDto;
 import cdad.projet.recettecuisine.api.dtos.personne.PersonneLectureDto;
@@ -13,8 +12,6 @@ import cdad.projet.recettecuisine.service.InscriptionService;
 import cdad.projet.recettecuisine.service.PersonneService;
 import cdad.projet.recettecuisine.service.commons.exceptions.NotImplementedException;
 
-import io.swagger.v3.oas.annotations.media.Content;
-import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
@@ -22,7 +19,6 @@ import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import tools.jackson.databind.JsonNode;
 
 /**
  * Profils publics (pseudo, image) et inscription avec hachage du mot de passe ; le mail n'est lisible que par
@@ -34,8 +30,8 @@ public class PersonneController extends CrudControllerSupport<Personne, Long, Pe
     private final InscriptionService inscriptions;
 
     public PersonneController(PersonneService service, PersonneMapper mapper, EntityReferences references,
-            InscriptionService inscriptions, PatchSupport patches) {
-        super(service, mapper, references, patches);
+            InscriptionService inscriptions) {
+        super(service, mapper, references);
         this.inscriptions = inscriptions;
     }
 
@@ -56,8 +52,7 @@ public class PersonneController extends CrudControllerSupport<Personne, Long, Pe
     public ResponseEntity<PersonneLectureDto> put(@PathVariable Long id, @Valid @RequestBody PersonneEcritureDto request) { return replace(id, request); }
 
     @PatchMapping(value = "{id}/", consumes = "application/json")
-    @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(mediaType = "application/json", schema = @Schema(implementation = PersonneModificationDto.class)))
-    public ResponseEntity<PersonneLectureDto> patch(@PathVariable Long id, @RequestBody JsonNode request) { return modify(id, request, PersonneModificationDto.class); }
+    public ResponseEntity<PersonneLectureDto> patch(@PathVariable Long id, @Valid @RequestBody PersonneModificationDto request) { return modify(id, request); }
 
     /** Prévu mais pas disponible dans ce TP : répond toujours 501 (le mot de passe n'est modifiable nulle part). */
     @PutMapping("{id}/mot-de-passe/")

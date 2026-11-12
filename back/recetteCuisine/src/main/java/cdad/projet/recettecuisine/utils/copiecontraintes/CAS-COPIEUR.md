@@ -1,9 +1,9 @@
 # Copieur de contraintes : cas couverts, cas à reprendre, code à nettoyer
 
-État au 2026-11-09 (moteur version 8, 49 tests : `sh mvnw test -Pcopieur`).
+État au 2026-11-10 (moteur version 8, 54 tests : `sh mvnw test -Pcopieur`).
 Avant de retoucher le copieur : relire le tableau 1 (la logique à respecter), puis vérifier que chaque ligne reste vraie.
 
-Abréviations des tests : **CC** = `CopieContraintesTest`, **CG** = `CopieParGetterTest`, **RC** = `RapportCopieTest`, **CR** = `CompilationReloadTest`.
+Abréviations des tests : **CC** = `CopieContraintesTest`, **CG** = `CopieParGetterTest`, **RC** = `RapportCopieTest`, **CR** = `CompilationReloadTest`, **CY** = `CopieCycleCompilationTest`.
 
 ---
 
@@ -35,7 +35,7 @@ Abréviations des tests : **CC** = `CopieContraintesTest`, **CG** = `CopieParGet
 | 15 | `Include` + `Exclude`, ou `only` + `except` | CC `rejectsContradictorySelections…`, CG `refuseIncludeEtExcludeContradictoires…` |
 | 16 | `Include`/`Exclude` sur un setter, un champ statique… | CC `rejectsUnsupportedIncludeMembers…` |
 | 17 | Même nom dans deux sources | CC `rejectsDuplicateSources…` |
-| 18 | DTO `record` (doit être une classe mutable) | **aucun test** (message dans `copier`) |
+| 18 | DTO `record` (doit être une classe mutable) | CY `refuseUnRecordCibleSansEcrireSaClasseNiSonSource` (rien n'est écrit) |
 
 ### Getters (comme Bean Validation)
 
@@ -73,6 +73,8 @@ Abréviations des tests : **CC** = `CopieContraintesTest`, **CG** = `CopieParGet
 | 38 | Démarrage | DTO non traité, ancienne version du moteur ou source modifiée sans recopie (empreinte, y compris les classes de `Include(source = …)` et les interfaces) → refus | CC `verifierRejectsAnUnprocessedDto…`, `elementIncludeCopiesAnotherClass…`, `interfaceGetterRules…` |
 | 39 | Rapport en bas du DTO | Remplacé sans s'accumuler ; commentaires perso et marqueurs modifiés jamais supprimés | RC (tous) |
 | 40 | Devtools | Attend les classes traitées ; build identique ignoré | CR (tous) |
+| 41 | DTO avec getters/setters Lombok | Copie et validation réelle comme sans Lombok | CY `valideUnDtoAvecDesGettersEtSettersGeneresParLombok` |
+| 42 | Erreur dans un DTO parmi plusieurs | Aucun résultat écrit, même pour les DTO valides | CY `uneErreurDansLeSecondDtoNecritAucunDesResultatsPrepares` |
 
 ---
 
@@ -89,7 +91,6 @@ Source : revue GPT du 2026-11-09, vérifiée. Les points 1, 2 et 3 de cette revu
 | C | Empreinte incomplète (n° 11) | Retirer `@CopieContraintes(Item.class)` de `ItemDto` et recompiler seulement `ItemDto` | Le DTO parent garde son `@Valid` et le démarrage ne voit rien | Mettre dans l'empreinte la config des DTO d'éléments consultés |
 | D | Répétables d'élément champ + getter (n° 6) | Champ `List<@Size(max=8) String>` et getter `List<@Size(max=8) String>` | Refusé (« valeurs différentes ») au lieu d'être fusionné | Réutiliser `fusionner()` par chemin |
 | E | Contrôle au démarrage incomplet | Règle d'élément attendue sur le champ, trouvée sur le getter | Le contrôle ne compare pas `typeRef` (champ ou retour du getter) | Ajouter `typeRef` à la clé vérifiée |
-| F | Tests sans Lombok | Les tests compilent en `-proc:none` | Les getters générés par Lombok ne sont jamais testés | Un test avec Lombok actif |
 
 ### Refuser clairement (cas rares, mieux vaut un message qu'un résultat faux)
 
@@ -163,4 +164,3 @@ Au 2026-11-09, aucun code mort trouvé (vérifié par recherche dans `src/`).
 | T1 | CC (plusieurs tests) | Vérification d'idempotence recopiée (`readAllBytes`, `process`, `assertArrayEquals`) | `verifierIdempotence("Dto")` dans `CompilationFixture` |
 | T2 | CC `rejectsInvalidElementIncludes…` | Deux tableaux parallèles DTO / message | Test paramétré avec des couples |
 | T3 | CR `unchangedReportsDoNotTouchSources…` | Deux comportements dans un seul test | Séparer en deux |
-| T4 | Ligne 18 du tableau 1 | DTO `record` refusé : aucun test | Ajouter un test |

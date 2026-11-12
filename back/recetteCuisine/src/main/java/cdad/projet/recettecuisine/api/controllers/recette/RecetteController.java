@@ -1,7 +1,6 @@
 package cdad.projet.recettecuisine.api.controllers.recette;
 
 import cdad.projet.recettecuisine.api.controllers.commons.CrudControllerSupport;
-import cdad.projet.recettecuisine.api.controllers.commons.PatchSupport;
 import cdad.projet.recettecuisine.api.dtos.associations.consultation.ConsultationLectureDto;
 import cdad.projet.recettecuisine.api.dtos.recette.RecetteEcritureDto;
 import cdad.projet.recettecuisine.api.dtos.recette.RecetteLectureDto;
@@ -14,8 +13,6 @@ import cdad.projet.recettecuisine.persistance.entities.recette.Recette;
 import cdad.projet.recettecuisine.service.associations.ConsultationService;
 import cdad.projet.recettecuisine.service.recette.RecetteService;
 
-import io.swagger.v3.oas.annotations.media.Content;
-import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
@@ -23,7 +20,6 @@ import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import tools.jackson.databind.JsonNode;
 
 /**
  * Recette complète : la liste renvoie le résumé, le détail inclut ingrédients, étapes, ustensiles et tags.
@@ -38,9 +34,9 @@ public class RecetteController extends CrudControllerSupport<Recette, Long, Rece
     private final ConsultationService consultations;
     private final ConsultationMapper consultationMapper;
 
-    public RecetteController(RecetteService service, RecetteMapper mapper, EntityReferences references, PatchSupport patches,
+    public RecetteController(RecetteService service, RecetteMapper mapper, EntityReferences references,
             ConsultationService consultations, ConsultationMapper consultationMapper) {
-        super(service, mapper, references, patches);
+        super(service, mapper, references);
         this.recettes = service;
         this.recetteMapper = mapper;
         this.consultations = consultations;
@@ -82,11 +78,10 @@ public class RecetteController extends CrudControllerSupport<Recette, Long, Rece
         return ResponseEntity.ok(recetteMapper.toDto(recettes.updateWith(id, replaceChanges(request), recetteMapper.toContenu(request))));
     }
 
+    /** PATCH : @Valid ne vérifie que les champs envoyés, le mapper ne recopie qu'eux (voir SuiviChamps). */
     @PatchMapping(value = "{id}/", consumes = "application/json")
-    @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(mediaType = "application/json", schema = @Schema(implementation = RecetteModificationDto.class)))
-    public ResponseEntity<RecetteLectureDto> patch(@PathVariable Long id, @RequestBody JsonNode request) {
-        var patch = patches.prepare(request, RecetteModificationDto.class);
-        return ResponseEntity.ok(recetteMapper.toDto(recettes.updateWith(id, patchChanges(patch), recetteMapper.toContenu(patch.values()))));
+    public ResponseEntity<RecetteLectureDto> patch(@PathVariable Long id, @Valid @RequestBody RecetteModificationDto request) {
+        return ResponseEntity.ok(recetteMapper.toDto(recettes.updateWith(id, patchChanges(request), recetteMapper.toContenu(request))));
     }
 
     @DeleteMapping("{id}/")

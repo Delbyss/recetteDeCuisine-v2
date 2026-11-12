@@ -52,7 +52,7 @@ class CopieContraintesTest extends CompilationFixture {
     }
 
     @Test
-    void localRulesReplaceCopiedRulesAndRemovalKeepsLocalAnnotations() throws Exception {
+    void localRulesReplaceCopiedRulesAndExclusionKeepsLocalAnnotations() throws Exception {
         source("Source", """
                 class Source {
                     @NotNull @Size(max = 150) private String titre;
@@ -295,7 +295,7 @@ class CopieContraintesTest extends CompilationFixture {
             assertNull(dto.getDeclaredField("description").getAnnotation(jakarta.validation.constraints.NotNull.class));
             assertEquals(25, dto.getDeclaredField("description").getAnnotation(jakarta.validation.constraints.Size.class).max());
         }
-        // Un changement de mode ne conserve pas les contraintes du mode précédent.
+        // Recompilation complète après changement de mode : le nouveau contrat est respecté.
         source("Dto", "@CopieContraintes(Source.class) public class Dto { private String titre; private String description; }");
         compile(); process();
         source("Dto", "@CopieContraintes(value = Source.class, onlyExplicitlyIncluded = true) public class Dto { private String titre; private String description; }");
@@ -767,8 +767,19 @@ abstract class CompilationFixture {
     }
     void compileOne(String name) throws Exception { compileFiles(List.of(sources().resolve("exemple/" + name + ".java"))); }
     void compileFiles(List<Path> files) throws Exception {
+        compileFiles(files, false);
+    }
+    void compileWithLombok() throws Exception {
+        try (var files = Files.walk(sources())) {
+            compileFiles(files.filter(p -> p.toString().endsWith(".java")).toList(), true);
+        }
+    }
+    private void compileFiles(List<Path> files, boolean lombok) throws Exception {
         Files.createDirectories(classes());
-        var args = new ArrayList<>(List.of("-proc:none", "-parameters", "-classpath", System.getProperty("java.class.path"), "-d", classes().toString()));
+        String classpath = classes() + java.io.File.pathSeparator + System.getProperty("java.class.path");
+        var args = new ArrayList<>(List.of("-parameters", "-classpath", classpath, "-d", classes().toString()));
+        if (lombok) args.addAll(List.of("-processor", "lombok.launch.AnnotationProcessorHider$AnnotationProcessor"));
+        else args.add("-proc:none");
         files.forEach(p -> args.add(p.toString()));
         assertEquals(0, ToolProvider.getSystemJavaCompiler().run(null, null, null, args.toArray(String[]::new)));
     }

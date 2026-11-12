@@ -23,9 +23,6 @@ public interface PersonneMapper extends EntityDtoMapper<Personne, PersonneEcritu
     @RelationsSortie
     PersonneCompteDto toCompteDto(Personne entity);
 
-    @RelationsSortie
-    PersonneModificationDto toModificationDto(Personne entity);
-
     /** Copie les champs publics ; le service d’inscription définit le hachage séparément. */
     @BeanMapping(ignoreByDefault = true)
     @ChampsEditables
@@ -39,8 +36,12 @@ public interface PersonneMapper extends EntityDtoMapper<Personne, PersonneEcritu
     @BeanMapping(ignoreByDefault = true)
     void replace(PersonneEcritureDto dto, @MappingTarget Personne entity, @Context EntityReferences references);
 
+    /**
+     * Seuls les champs envoyés sont recopiés (ConditionsPatch) ; un null envoyé efface.
+     * IGNORE : un champ non envoyé ne touche pas l'entité (SET_TO_NULL l'effacerait).
+     */
     @ChampsEditables
-    @BeanMapping(ignoreByDefault = true, nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.SET_TO_NULL)
+    @BeanMapping(ignoreByDefault = true, nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
     void patch(PersonneModificationDto dto, @MappingTarget Personne entity, @Context EntityReferences references);
 
     @Target(ElementType.METHOD)

@@ -1,5 +1,6 @@
 package cdad.projet.recettecuisine.api.controllers.commons;
 
+import cdad.projet.recettecuisine.api.dtos.commons.DtoModification;
 import cdad.projet.recettecuisine.api.dtos.commons.DtoVersionnage;
 import cdad.projet.recettecuisine.api.mappers.commons.EntityDtoMapper;
 import cdad.projet.recettecuisine.api.mappers.commons.EntityReferences;
@@ -21,24 +22,21 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import tools.jackson.databind.JsonNode;
 
 /** Seulement la plomberie CRUD ; les routes et types DTO restent explicites. */
-public abstract class CrudControllerSupport<E extends BasePersistable<?>, PK, W extends DtoVersionnage, P extends DtoVersionnage, L> {
+public abstract class CrudControllerSupport<E extends BasePersistable<?>, PK, W extends DtoVersionnage, P extends DtoModification, L> {
     protected final Service<E, PK> service;
     protected final EntityDtoMapper<E, W, P, L> mapper;
     protected final EntityReferences references;
-    protected final PatchSupport patches;
     /** Classes réelles de E et L, lues dans la déclaration du contrôleur concret (pour le tri). */
     private final Class<?> entite;
     private final Class<?> lecture;
 
     protected CrudControllerSupport(Service<E, PK> service, EntityDtoMapper<E, W, P, L> mapper,
-            EntityReferences references, PatchSupport patches) {
+            EntityReferences references) {
         this.service = service;
         this.mapper = mapper;
         this.references = references;
-        this.patches = patches;
         Class<?>[] types = Objects.requireNonNull(GenericTypeResolver.resolveTypeArguments(getClass(), CrudControllerSupport.class));
         this.entite = types[0];
         this.lecture = types[4];
@@ -98,11 +96,8 @@ public abstract class CrudControllerSupport<E extends BasePersistable<?>, PK, W 
         return ResponseEntity.ok(mapper.toDto(service.updateWith(id, replaceChanges(request))));
     }
 
-    protected ResponseEntity<L> modify(PK id, JsonNode request, Class<P> type) {
-        return modify(id, patches.prepare(request, type));
-    }
-
-    protected ResponseEntity<L> modify(PK id, PatchSupport.Prepared<P> request) {
+    /** PATCH : request déjà validé par @Valid, seulement sur les champs envoyés (voir SuiviChamps). */
+    protected ResponseEntity<L> modify(PK id, P request) {
         return ResponseEntity.ok(mapper.toDto(service.updateWith(id, patchChanges(request))));
     }
 
@@ -114,12 +109,11 @@ public abstract class CrudControllerSupport<E extends BasePersistable<?>, PK, W 
         };
     }
 
-    /** PATCH : le DTO courant reçoit les seules propriétés envoyées, puis est recopié dans l'entité chargée. */
-    protected Consumer<E> patchChanges(PatchSupport.Prepared<P> request) {
+    /** PATCH : le mapper ne recopie que les champs envoyés ; un champ absent garde sa valeur en base. */
+    protected Consumer<E> patchChanges(P request) {
         return entity -> {
-            requireVersion(request.values().getVersion(), entity);
-            P current = mapper.toModificationDto(entity);
-            mapper.patch(patches.apply(request, current), entity, references);
+            requireVersion(request.getVersion(), entity);
+            mapper.patch(request, entity, references);
         };
     }
 

@@ -1,4 +1,4 @@
-package cdad.projet.recettecuisine.api.config.json;
+package cdad.projet.recettecuisine.api.jackson;
 
 import java.text.Normalizer;
 import java.util.regex.Pattern;
@@ -13,7 +13,7 @@ import tools.jackson.databind.deser.jdk.StringDeserializer;
  * sans erreur avant la validation, sauf champ @TexteBrut. Les paramètres d'URL (?tag=…) ne passent pas par ici.
  * Ce qui est refusé (retour à la ligne dans un titre…) est décidé ensuite, champ par champ (persistance.commons.Contraintes).
  */
-final class TexteNettoye extends StringDeserializer {
+public final class TexteNettoye extends StringDeserializer {
     /** Toutes les façons d'écrire un retour à la ligne (Windows, ancien Mac, séparateurs Unicode). */
     private static final Pattern RETOURS = Pattern.compile("\\r\\n?|[\\u0085\\u2028\\u2029]");
     /** Caractères invisibles : contrôles (sauf retour à la ligne), espace sans largeur, inversions du sens d'écriture. */

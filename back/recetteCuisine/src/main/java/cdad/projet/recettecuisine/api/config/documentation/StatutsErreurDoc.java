@@ -22,7 +22,7 @@ import org.springdoc.core.customizers.OpenApiCustomizer;
  * {@code errors[].message} sous son champ. Une réponse déjà décrite sur une route n'est pas remplacée.
  * <p>À appliquer après {@link SecuriteDoc} : les 401 et 403 dépendent de ses cadenas.
  */
-class ErreursDoc implements OpenApiCustomizer {
+class StatutsErreurDoc implements OpenApiCustomizer {
 
     @Override
     public void customise(OpenAPI api) {

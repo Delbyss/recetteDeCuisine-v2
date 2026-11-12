@@ -1,6 +1,6 @@
 package cdad.projet.recettecuisine.auth.dtos;
 
-import cdad.projet.recettecuisine.api.config.json.TexteBrut;
+import cdad.projet.recettecuisine.api.jackson.TexteBrut;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import cdad.projet.recettecuisine.persistance.entities.Personne;
 import cdad.projet.recettecuisine.utils.copiecontraintes.CopieContraintes;
