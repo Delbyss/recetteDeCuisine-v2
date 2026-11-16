@@ -7,10 +7,10 @@ import java.util.HashSet;
 import java.util.Set;
 
 /**
- * Base des DTO PATCH : version et liste des champs envoyés (voir {@link SuiviChamps}).
+ * Base des DTO PATCH : version et liste des champs envoyés (voir {@link SuiviPresenceChamps}).
  * Pas d'identifiant : il vient de l'URL. Sert aussi aux ressources à clé composée (avis).
  */
-public abstract class DtoModification extends DtoVersionnage implements SuiviChamps {
+public abstract class DtoModification extends DtoVersionnage implements SuiviPresenceChamps {
     /** Jamais lu ni écrit en JSON : rempli seulement pendant la lecture de la requête. */
     @JsonIgnore
     @CopieContraintes.Exclude

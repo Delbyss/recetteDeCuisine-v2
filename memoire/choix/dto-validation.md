@@ -62,7 +62,7 @@ Copie ASM, mapping, présence PATCH et documentation OpenAPI ont des responsabil
 ### DTO-10 — CopieContraintes copie fidèlement les contraintes
 - Statut : actif
 - Source : 2026-10-20 (session [05-2026-10-20.md, l. 917](/home/h-delaplace/.local/state/cerveau-recette/sessions/05-2026-10-20.md#L917)) ; commit `de68762` ; doc [docs/copie-contraintes.md#sources-modes-et-sélection](../../../recetteDeCuisineOld/docs/copie-attributs.md#sources-modes-et-sélection)
-- Choix : Restreindre le copieur aux annotations Constraint, personnalisées et répétables comprises, avec paramètres, groupes et messages conservés. Ne copier ni JPA, ni Jackson, ni Valid ; aucun mode facultatif/PATCH.
+- Choix : Restreindre le copieur aux contraintes Bean Validation, personnalisées et répétables comprises, avec paramètres, groupes et messages conservés. Ne copier ni JPA ni Jackson. `@Valid` est ajouté par le copieur quand il relie un type source à son DTO (DTO-27). Aucun mode facultatif/PATCH.
 - Pourquoi : Le copieur doit copier les règles et rester dans son rôle, sans décider comment traiter un PATCH.
 - Code : `CopieContraintes`, `MoteurCopieContraintes` (`utils.copiecontraintes`).
 
@@ -159,7 +159,7 @@ Copie ASM, mapping, présence PATCH et documentation OpenAPI ont des responsabil
 ### DTO-24 — Schémas par contrat, sans stratégie ALWAYS ni Partial global
 - Statut : actif
 - Source : commit `de68762` ; doc [docs/api.md#openapi-et-vérification](../../docs/api.md#openapi-et-vérification)
-- Choix : Conserver les schémas Lecture/Ecriture/Modification natifs ; référencer explicitement le DTO de modification même si le corps technique est JsonNode. Abandonner les schémas Partial fabriqués et la stratégie ALWAYS.
+- Choix : Conserver les schémas Lecture/Ecriture/Modification natifs ; le corps PATCH est directement le DTO de modification (plus de JsonNode depuis le 2026-11-10). Abandonner les schémas Partial fabriqués et la stratégie ALWAYS.
 - Pourquoi : raison non documentée
 - Écarté : Ancien schéma Partial et stratégie ALWAYS — mécanismes remplacés par les types distincts.
 
@@ -176,3 +176,28 @@ Copie ASM, mapping, présence PATCH et documentation OpenAPI ont des responsabil
 - Choix : Ne pas remplacer la copie des contraintes par des annotations Bean Validation composées (`@TitreRecette` = `@NotBlank` + `@Size`) posées sur l'entité et sur le DTO.
 - Pourquoi : déjà essayé par l'utilisateur ; « ça créait du bazar et avait d'autres problèmes » (détails non documentés).
 - Revenir dessus si : le copieur ASM devient un frein réel (build, compréhension) ; demander alors à l'utilisateur les problèmes rencontrés avant de reproposer.
+
+### DTO-27 — Règles des listes dans l'entité, @Valid ajouté par le copieur
+- Statut : actif
+- Source : 2026-11-09 (session Claude Code, demande de l'utilisateur) ; non commité
+- Choix : L'entité est seule cheffe des règles, listes comprises (`Recette` : `@NotNull`, `@Size(max)`, `List<@NotNull Ingredient>`). Le copieur copie les contraintes d'éléments et accepte `List<Ingredient>` → `List<IngredientRecetteDto>` si ce DTO porte `@CopieContraintes(Ingredient.class)`. Il ajoute `@Valid` à chaque niveau où un DTO copié doit être validé, y compris le niveau manquant si un `@Valid` manuel couvre seulement la propriété. Il produit `List<@Valid IngredientRecetteDto>` (forme recommandée par Hibernate Validator 9.1; `@Valid` sur la liste est déprécié, HV000271). Les DTO recette n'ont plus besoin d'`Exclude`, `@Size` ou `@Valid` manuel pour ces listes.
+- Pourquoi : « le DTO ne fait pas les règles métier pures » ; il ne fait qu'assouplir (PATCH) ou ajouter un cas spécifique. L'utilisateur a validé l'ajout automatique de `@Valid` quand un niveau en manque pour éviter un oubli silencieux, sans annotation inutile dans l'entité.
+- Écarté : mettre `@Valid` dans l'entité et le copier — sans effet pour l'entité (Hibernate ignore la cascade sur les associations, `HibernateTraversableResolver`, vérifié en 7.4.5), il n'aurait servi que de marqueur. `@Valid` écrit à la main — standard, mais oubli silencieux possible.
+- Code : `MoteurCopieContraintes` (`correspondance`, `contraintesElements`, `validesAAjouter`), VERSION 8 ; `Recette`.
+- Revenir dessus si : une contrainte non standard doit passer d'un type à son DTO (refusée au build aujourd'hui).
+
+### DTO-28 — Include vers une autre classe, sur un élément, et règles de conteneur
+- Statut : actif
+- Source : 2026-11-09 (session Claude Code, demande de l'utilisateur) ; non commité
+- Choix : `Include(source = Tag.class, sourceField = "nom")` prend la règle dans une autre classe ; placé dans les chevrons (`List<@CopieContraintes.Include(…) String>`, cible TYPE_USE), il vise chaque élément, comme Bean Validation (sourceField obligatoire). `@CopieContraintes` sans classe : seuls les Include avec `source` copient. Même conteneur, éléments différents (`List<RecetteTag>` → `List<String>`) : seules `@NotNull`, `@Null`, `@Size`, `@NotEmpty` passent, automatiquement. `Recette.tags` porte `@NotNull` + `@Size(max = 10)` ; les DTO recette n'ont plus de règle de tags écrite à la main.
+- Pourquoi : même forme que Bean Validation (devant le champ = la liste, dans les chevrons = chaque élément) ; les règles des tags restent dans `Recette` et `Tag`.
+- Écarté : plusieurs classes sources où « la première gagne » avec un avertissement — un même champ dans deux sources reste un blocage du build (pas de surprise, pas de code en plus). `@CopieContraintes.Elements` séparé — remplacé par Include dans les chevrons, plus proche de Bean Validation. Annotation explicite en plus sur la liste pour le lien Ingredient → IngredientRecetteDto — redit ce que le DTO de l'élément déclare déjà (comme MapStruct).
+- Code : `CopieContraintes.Include` (`source`, TYPE_USE), `MoteurCopieContraintes` (`selectionsElements`, `contraintesIncluses`, `Niveau.CONTENEUR`, `sourcesIncluses` dans l'empreinte).
+- Revenir dessus si : un Include d'élément sur un attribut hérité devient nécessaire (refusé au build aujourd'hui).
+
+### DTO-29 — Chaînes d'entrée décrites sans @NotBlank
+- Statut : actif
+- Source : 2026-11-09 (session Claude Code, décision et implémentation) ; non commité
+- Choix : Pour les textes d'entrée obligatoires concernés, employer `@NotNull`, `@Size(min = borne explicite, max = …)` et un `@Pattern` partagé pour documenter les règles dans OpenAPI; garder la borne métier existante (`titre` a un minimum de 3). Les champs facultatifs gardent leur nullabilité. `@NotBlank` reste sur les champs internes et mots de passe qui ne passent pas par ce schéma.
+- Pourquoi : swagger-core #5339 laisse `minLength` à 0 lorsque `@Size` sans minimum écrase `@NotBlank`; `minLength` seul n'exclut pas une chaîne d'espaces. L'utilisateur préfère décrire précisément la règle au client, avec un commentaire court sur le contournement provisoire.
+- Code : `Contraintes`, entités et DTO d'entrée.

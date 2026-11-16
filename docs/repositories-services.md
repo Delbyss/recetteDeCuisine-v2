@@ -1,86 +1,37 @@
-# Repositories et services — CRUD de base
+# Services et repositories — V2
 
-Implémentation du 14 octobre 2026, niveau Standard. Les [DTO/mappers](dto-mappers.md)
-ont été ajoutés ensuite, sans remplacer le contrat CRUD en entités. Les
-[contrôleurs techniques](api.md) sont maintenant disponibles.
+État relu le 10 novembre 2026. Racine Java : `cdad.projet.recettecuisine`.
 
-## Rangement
+## Organisation
 
-Pour chacune des dix entités :
+- `persistance/repositories/` : accès JPA, filtrage SQL de visibilité et pagination.
+- `service/` : interfaces et implémentations côte à côte, règles métier et transactions.
+- `recette/`, `associations/`, `commons/` se retrouvent dans les couches concernées ; services d'images dans `service/img/`.
+- `AbstractService<T, PK, R>` partage le CRUD ; `FavoriServiceImpl` utilise un contrat spécialisé sans CRUD de modification inutile.
 
-- `repositories/<Entite>Repository` étend `BaseRepository<Entite, PK>` ;
-- `service/<Entite>Service` étend le contrat CRUD `Service<Entite, PK>` ;
-- `service/impl/<Entite>ServiceImpl` étend `AbstractService<Entite, PK, Repository>`
-  et implémente l'interface métier, avec `@Service` et injection par constructeur.
+## Droits
 
-Pas de méthodes métier inventées ni de requêtes personnalisées pour l'instant.
-Les interfaces repository sont détectées par Spring Data sans ajouter `@Repository`.
+Les lectures passent par `findVisible`/`findAllVisible`. Les requêtes réutilisent `RecetteRepository.VISIBLE` quand la visibilité dépend d'une recette.
+Les écritures passent par `proprietaire`, puis les hooks `requireModifiable`, `prepareCreate`, `prepareUpdate`, `prepareSave`, `prepareDelete`.
+`updateWith` contrôle le propriétaire avant et après mutation.
 
-| Entités | PK |
-|---|---|
-| Personne, Recette, Img, Ingredient, Etape, Ustensile, Tag | Long |
-| RecetteTag, Avis, Consultation | CompositeId2Long |
+Les implémentations par défaut de visibilité ne filtrent rien et `proprietaire` renvoie null : chaque service concret doit définir les règles nécessaires. `count()` et `existsById()` sont des opérations globales de repository, pas des recherches filtrées ; ne pas les exposer comme des listes publiques.
 
-Le CRUD commun reste générique en PK. Les recherches, modifications et suppressions
-refusent un ID absent ou une clé composée incomplète avant d'appeler le repository.
-La création accepte l'ID composé initialement vide : `@MapsId` le complète lors
-de la persistance à partir des relations renseignées.
+## Transactions
 
-## Transactions et validation
+Lectures `readOnly=true`, écritures transactionnelles via les beans Spring.
+`createWith(Supplier)` assemble dans la transaction ; `updateWith(id, Consumer)` modifie l'instance chargée.
+La validation HTTP est distincte de la validation JPA après callbacks. Les dates techniques sont fixées côté serveur.
 
-- Lecture : transactions `readOnly = true` héritées du service abstrait.
-- Écriture : transactions héritées pour `create`, `update`, `delete`, `deleteById`.
-- Appels via les beans Spring requis pour appliquer ces transactions.
-- `createWith(Supplier)` et `updateWith(ID, Consumer)` permettent l'assemblage et
-  la modification de l'instance chargée dans la transaction, sans nouvelle règle métier.
-- Pas de `@Valid` sur `create`/`update` du contrat d'entités : certaines propriétés
-  techniques obligatoires (dates) sont renseignées par `@PrePersist` seulement.
-  Une validation de méthode anticipée les rejetterait avant le callback.
-- Les contraintes des entités restent en place pour la validation automatique JPA,
-  normalement effectuée après les callbacks, avant les écritures SQL. Le test hors
-  base ne prouve pas ce cycle d'insertion réel. Les futurs DTO permettront une
-  validation dédiée des données d'entrée, distincte de l'état persistant complet.
-- `Optional.empty` pour une recherche facultative ; `NotFoundException` pour une
-  ressource requise absente. Pas de catch global convertissant une panne en absence.
+Le remplacement de contenu d'une recette efface/recrée les listes fournies, avec un flush intermédiaire pour libérer les ordres d'étapes. L'ensemble doit être annulé au rollback. Les tags sont liés puis les anciens tags inutilisés sont purgés. Les conflits connus sont traduits en 409.
 
-## Limites volontaires
+Le mapping DTO des réponses se fait actuellement dans les contrôleurs, après l'appel de service ; ne pas affirmer qu'il est entièrement exécuté dans la transaction du service. La dépendance aux chargements différés et les performances restent à vérifier séparément.
 
-Ce sont des services techniques CRUD, pas encore des workflows métier complets :
+## Concurrence et limites
 
-- `delete` est une **suppression physique**, pas un archivage. Ne pas l'exposer
-  directement pour Personne/Recette/Img sans définir la politique métier.
-- `create` délègue à `save` ; il ne garantit pas à lui seul un refus de toute
-  tentative de mise à jour. Le choix persist/merge est celui de Spring Data.
-- `update` vérifie l'existence puis sauvegarde ; ce contrôle ne remplace ni la
-  version optimiste ni la gestion des courses concurrentes.
-- Droits, filtrage des archives, normalisation, gestion des favoris/vues, mise à
-  jour globale des recettes et assemblage des relations seront traités séparément.
-- Les endpoints CRUD techniques existent maintenant via DTO communs aux entrées/sorties,
-  sans JWT. Le POST Personne passe par `InscriptionService` pour le hachage BCrypt.
+`@Version` protège les écritures JPA ; une version client facultative est comparée par le support CRUD. Les remplacements de listes forcent l'incrément de la recette.
+Les vues utilisent un upsert PostgreSQL. Le refresh utilise un verrou SQL du compte. Ne pas en déduire un verrou parent commun à toutes les écritures recette/avis : ce n'est pas le mécanisme actuel.
 
-## Vérification
+Absence → 404 ; panne technique → 500 générique ; contrainte SQL reconnue/version/verrou → 409. Voir [erreurs](erreurs-api.md).
 
-`mvn -B test` dans `back/recetteCuisine` : **15 tests réussis** (2 de mapping,
-13 de CRUD). Les dix contrats entity/PK et leur délégation CRUD sont vérifiés.
-Le test de mapping initialise aussi les dix vrais proxies Spring Data via
-`JpaRepositoryFactory` et vérifie les types d'ID du modèle Hibernate, sans requête.
-Particularité observée avec l'ID générique hérité de `AbstractPersistable` :
-`JpaEntityInformation.getIdType()` annonce `Serializable` pour Recette, alors que
-le mapping d'identifiant Hibernate est bien `Long` et les contrats repository/service
-sont typés Long. Les assertions vérifient donc le mapping Hibernate pour les sept
-ID simples et les métadonnées Spring Data pour les clés composées concrètes.
-Cette différence de métadonnées ne constitue pas un test de requête réelle.
-Un contexte Spring restreint vérifie l'injection des dix services et les transactions
-héritées avec repositories et gestionnaire de transactions simulés, sans Boot/JDBC.
-
-Restent à vérifier sur une base dédiée : comportement réel des repositories,
-insertion/flush `@MapsId`, callbacks/validation et concurrence. Ne pas démarrer
-l'application actuelle sans accord (`create-drop`).
-
-## Erreurs métier et techniques
-
-Un identifiant absent/incomplet produit `BadRequestException` (400), une ressource
-requise absente `NotFoundException` (404). Les exceptions métier portent des messages
-publics ; `ServiceException` et les erreurs techniques restent des 500 masquées.
-Le résolveur de références contrôle les ID reçus avant de créer les proxys dans
-la transaction. Voir [le contrat complet des erreurs](erreurs-api.md).
+Les anciens résultats de tests CRUD/H2 d'octobre appartiennent à la V1. Suites présentes et limites : [tests](tests.md).

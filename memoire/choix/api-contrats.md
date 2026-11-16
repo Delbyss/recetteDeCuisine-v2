@@ -31,9 +31,9 @@ Swagger décrit les routes actuelles ; `docs/` provient de Old et peut être pé
 ### API-05 — Validation des champs présents avant chargement
 - Statut : actif
 - Source : 2026-10-20 (session [05-2026-10-20.md, l. 1115](/home/h-delaplace/.local/state/cerveau-recette/sessions/05-2026-10-20.md#L1115)) ; commit `de68762` ; doc [docs/dto-mappers.md](../../docs/dto-mappers.md)
-- Choix : Désérialiser et valider le payload PATCH présent avant tout service, puis charger une seule fois, initialiser le DTO depuis l’entité, appliquer le JSON et mapper les nulls éditables. Pas de existsById puis chargement.
+- Choix : Valider le payload PATCH présent avant tout service, puis charger une seule fois. Depuis le 2026-11-10 : suivi des champs envoyés dans le DTO (`DtoModification`/`SuiviPresenceChamps`), `@Valid` limité à ces champs, mapper limité à ces champs (remplace la fusion « DTO depuis l'entité + JSON par-dessus »). Pas de existsById puis chargement.
 - Pourquoi : L’utilisateur demande de rejeter les valeurs invalides avant l’accès à la base pour éviter du travail inutile.
-- Code : `PatchSupport` (`controllers.commons`).
+- Code : `SuiviPresenceChampsJackson`, `ValidationConfiguration`, `ConditionsPatch` (`PatchSupport` supprimé le 2026-11-10).
 
 ### API-06 — Pas de validation complète finale du PATCH
 - Statut : actif
@@ -45,7 +45,7 @@ Swagger décrit les routes actuelles ; `docs/` provient de Old et peut être pé
 ### API-07 — Identité d’association imposée par le chemin
 - Statut : actif
 - Source : 2026-10-14–16 (session [01-2026-10-12.md, l. 1936](/home/h-delaplace/.local/state/cerveau-recette/sessions/01-2026-10-12.md#L1936)) ; commit `de68762` ; doc [docs/api.md#routes--slash-final-dans-la-convention-du-projet](../../docs/api.md#routes--slash-final-dans-la-convention-du-projet)
-- Choix : Conserver les deux FK comme identité ; les composantes fournies en PUT/PATCH doivent correspondre au chemin et ne peuvent être nulles. Leur absence est permise en PATCH. Consultation.favori refuse null mais accepte false.
+- Choix : Conserver les deux FK comme identité ; les composantes fournies en PUT/PATCH doivent correspondre au chemin et ne peuvent être nulles. Leur absence est permise en PATCH.
 - Pourquoi : Une mise à jour ne doit pas changer l’identité de la ligne ; le booléen primitif ne représente pas null.
 
 ### API-08 — Liste légère et détail complet de recette
@@ -92,15 +92,15 @@ Swagger décrit les routes actuelles ; `docs/` provient de Old et peut être pé
 ### API-14 — Pagination commune et filtrage avant totaux
 - Statut : actif
 - Source : 2026-10-21 (session [05-2026-10-20.md, l. 1437](/home/h-delaplace/.local/state/cerveau-recette/sessions/05-2026-10-20.md#L1437)) ; commit `c85104f` ; doc [docs/api.md#routes--slash-final-dans-la-convention-du-projet](../../docs/api.md#routes--slash-final-dans-la-convention-du-projet) ; doc [docs/audit-api-securite-2026-10-21.md#5-améliorations-secondaires-ciblées](../../docs/audit-api-securite-2026-10-21.md#5-améliorations-secondaires-ciblées)
-- Choix : Utiliser Pageable (page/size/sort) et PagedModel. Appliquer les restrictions de visibilité en requête avant pagination et comptage, pour recettes, images et consultations. Les tris autorisés et un ordre stable global restent à définir.
+- Choix : Utiliser Pageable (page/size/sort) et PagedModel. Appliquer les restrictions de visibilité en requête avant pagination et comptage. Le tri est limité aux propriétés simples exposées par le DTO (API-17).
 - Pourquoi : Ne pas exposer de totaux privés ni filtrer seulement après avoir paginé.
 
 
 ### API-16 — Signal de vue après consultation et compteur daté
 - Statut : actif
-- Source : 2026-11-04 (discussion du jour) ; code non commité
-- Choix : Le front signale une vue par POST après environ cinq secondes ; le back déduplique par personne/recette et compte les consultations datées. Les visiteurs anonymes ne sont pas comptés.
-- Pourquoi : Le serveur seul ne sait pas si une page a été réellement consultée.
+- Source : 2026-11-04 (session) ; commit `1845deb` (POST 204 et déduplication) ; 2026-11-05 (session, second audit non commité : upsert)
+- Choix : Le front signale une vue par POST après environ cinq secondes ; la Consultation conserve une date par personne/recette et le compteur compte les personnes distinctes. Les visiteurs anonymes ne sont pas comptés. Le second audit ajoute un upsert PostgreSQL : une nouvelle vue ou vue simultanée met à jour la date sans créer de ligne supplémentaire et retourne Consultation en HTTP 200.
+- Pourquoi : Le front seul sait qu’une page a réellement été consultée ; revoir une recette est valide et actualise sa date de vue, sans erreur ni nouvelle ligne.
 - Code : `ConsultationServiceImpl`, `RecetteController`, `Recette.nombreVues`.
 
 ### API-15 — Collections imbriquées remplacées intégralement
@@ -110,3 +110,56 @@ Swagger décrit les routes actuelles ; `docs/` provient de Old et peut être pé
 - Pourquoi : raison non documentée ; le flush après suppression est nécessaire avant réinsertion à cause de l’unicité de l’ordre des étapes.
 - Écarté : Fusion par ID — le précédent dispositif comptait 146 lignes et compliquait les échanges d’ordre.
 - Code : `RecetteServiceImpl`, `RecetteMapper`.
+
+### API-17 — Tri dérivé du DTO retourné
+- Statut : actif
+- Source : 2026-11-05 (session) ; commit `1845deb`
+- Choix : `CrudControllerSupport` dérive les propriétés triables du DTO de sortie et les fait correspondre aux propriétés simples compatibles de l’entité. Les alias terminant par `Id` peuvent viser l’identifiant d’une relation. Une propriété absente ou une traversée imbriquée est refusée en 400.
+- Pourquoi : Éviter une liste manuelle à maintenir et empêcher les tris de révéler des champs privés.
+- Code : `CrudControllerSupport.triSurDto`.
+
+### API-18 — Avis et commentaires ont des contrats distincts
+- Statut : actif
+- Source : 2026-11-05 (session) ; commit `1845deb`
+- Choix : Un avis par personne et recette porte une note et un texte facultatif ; son auteur peut le modifier ou le supprimer, mais ne peut pas noter sa propre recette. Les routes sont rattachées à la recette. Les commentaires sont séparés : plusieurs par personne, jamais modifiables, supprimables doucement par leur auteur avec effacement du texte.
+- Pourquoi : Séparer l’évaluation de la conversation et garder la place d’un commentaire retiré.
+- Code : `AvisController`, `CommentaireController`.
+
+### API-19 — Version client facultative contre les modifications périmées
+- Statut : actif
+- Source : 2026-11-05 (session) ; commit `2fcafcf`
+- Choix : PUT/PATCH peuvent renvoyer la version lue. Si elle est périmée, répondre 409 ; sans version, le serveur ne protège pas contre un ancien formulaire.
+- Pourquoi : La version en lecture seule, sans comparaison à l’écriture, ne prévenait aucune mise à jour perdue.
+
+### API-20 — Favoris séparés des consultations
+- Statut : actif
+- Source : 2026-11-05 (session) ; commit `2fcafcf`
+- Choix : Le favori a ses propres routes sous la recette (PUT ajout, DELETE retrait idempotents, GET état) et une liste privée `/favoris/` de résumés. La consultation est réservée aux vues et chacun ne lit que les siennes. Favoriser sa propre recette est permis.
+- Pourquoi : Un favori n’est pas une vue et ne doit pas rendre l’historique de consultation lisible.
+
+### API-21 — Listes bornées et filtre par auteur
+- Statut : actif
+- Source : 2026-11-05 (session) ; commit `2fcafcf`
+- Choix : La liste des recettes accepte `auteurId`; les résumés et détails exposent `auteurPseudo` et `auteurImgId`. Limites : 50 ingrédients, 50 étapes, 30 ustensiles, 10 tags et 100 éléments par page. Les champs JSON inconnus restent ignorés.
+- Pourquoi : Borner les entrées et permettre le filtre par auteur sans recherche textuelle.
+
+### API-22 — Normaliser les textes JSON avant validation
+- Statut : actif
+- Source : 2026-11-09 (session Claude Code, demande de l'utilisateur) ; non commité
+- Choix : Jackson retire les espaces de bord, transforme une chaîne vide en `null`, normalise Unicode, convertit les retours en `\n`, réduit les lignes vides successives à une ligne et retire les caractères invisibles/de contrôle (sauf `\n`). `@TexteBrut` exclut les mots de passe. Les contraintes distinguent textes sur une ligne, textes multilignes et pseudo/mail sans espace.
+- Pourquoi : Enregistrer des textes propres sans interdire les signes `<`. La règle de sécurité convenue est d'afficher par interpolation Vue, sans `v-html` sur du texte utilisateur; JPA paramètre ses requêtes SQL. Ce nettoyage ne garantit pas à lui seul la sécurité de tout mode d'affichage futur.
+- Code : `TexteNettoye`, `JsonConfiguration`, `TexteBrut`, `Contraintes`.
+
+### API-23 — operationId stable pour le client généré
+- Statut : actif
+- Source : 2026-11-09 (session Claude Code, vérification Hey API) ; non commité
+- Choix : Springdoc nomme les opérations d'après le contrôleur sans suffixe `Controller` et la méthode (`recetteGetAll`, `authLogin`).
+- Pourquoi : Les méthodes Java génériques (`getAll`) étaient suffixées par ordre de chargement (`getAll_2`), donc ambiguës et instables dans le client front.
+- Code : `OpenApiConfiguration.operationIdControleurMethode`.
+
+### API-24 — Formats de réponse OpenAPI explicites
+- Statut : actif
+- Source : 2026-11-09 (session Claude Code, vérification Hey API) ; non commité
+- Choix : Documenter les réponses JSON en `application/json` et le fichier image en binaire `image/*`.
+- Pourquoi : La doc indiquait `*/*` pour les réponses JSON et décrivait l'image comme texte; Hey API produisait `string` au lieu d'un Blob. Le comportement HTTP n'est pas changé.
+- Code : `springdoc.default-produces-media-type`, `ImgController.fichier`.

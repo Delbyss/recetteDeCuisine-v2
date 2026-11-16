@@ -1,6 +1,6 @@
 package cdad.projet.recettecuisine.api.config;
 
-import cdad.projet.recettecuisine.api.jackson.SuiviChampsJackson;
+import cdad.projet.recettecuisine.api.jackson.SuiviPresenceChampsJackson;
 import cdad.projet.recettecuisine.api.jackson.TexteNettoye;
 
 import org.springframework.context.annotation.Bean;
@@ -17,9 +17,9 @@ public class JsonConfiguration {
         return new SimpleModule("nettoyage-textes").addDeserializer(String.class, new TexteNettoye());
     }
 
-    /** PATCH : liste des champs envoyés dans les DTO {@code SuiviChamps}. */
+    /** PATCH : liste des champs envoyés dans les DTO {@code SuiviPresenceChamps}. */
     @Bean
-    JacksonModule suiviChamps() {
-        return new SimpleModule("suivi-champs").setDeserializerModifier(new SuiviChampsJackson());
+    JacksonModule suiviPresenceChamps() {
+        return new SimpleModule("suivi-presence-champs").setDeserializerModifier(new SuiviPresenceChampsJackson());
     }
 }

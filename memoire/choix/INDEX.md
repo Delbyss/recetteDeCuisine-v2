@@ -16,9 +16,12 @@ MOD-09 — isNew par version et contrôle des clés complètes — actif
 MOD-10 — Une FK enfant et des index explicites — actif
 MOD-11 — Contraintes de taille et bornes métier initiales — actif
 MOD-12 — Portions à 1 dans l’assemblage seulement — à arbitrer
-MOD-13 — Consultation regroupe historique et favori — actif
+MOD-13 — Consultation regroupe historique et favori — remplacé par MOD-16
 MOD-14 — Un avis par personne et recette — actif
 MOD-15 — Dates techniques en Instant, produites par le serveur — actif
+MOD-16 — Favori indépendant de Consultation — actif
+MOD-17 — Commentaire distinct de l’avis — actif
+MOD-18 — Pseudo unique et retrait du champ archive — actif
 
 ## [DTO et validation (DTO)](dto-validation.md)
 
@@ -48,6 +51,9 @@ DTO-23 — Résolveur de nullabilité simple et récursif — actif
 DTO-24 — Schémas par contrat, sans stratégie ALWAYS ni Partial global — actif
 DTO-25 — Ancien second passage Bean Validation vers Swagger — remplacé par DTO-23
 DTO-26 — Annotations composées à la place de la copie — abandonné
+DTO-27 — Règles des listes dans l'entité, @Valid ajouté par le copieur — actif
+DTO-28 — Include vers une autre classe, sur un élément, et règles de conteneur — actif
+DTO-29 — Chaînes d'entrée décrites sans @NotBlank — actif
 
 ## [Contrats API (API)](api-contrats.md)
 
@@ -67,6 +73,14 @@ API-13 — Minimum publiable non imposé au-delà du contrat courant — à arbi
 API-14 — Pagination commune et filtrage avant totaux — actif
 API-15 — Collections imbriquées remplacées intégralement — actif
 API-16 — Signal de vue après consultation et compteur daté — actif
+API-17 — Tri dérivé du DTO retourné — actif
+API-18 — Avis et commentaires ont des contrats distincts — actif
+API-19 — Version client facultative contre les modifications périmées — actif
+API-20 — Favoris séparés des consultations — actif
+API-21 — Listes bornées et filtre par auteur — actif
+API-22 — Normaliser les textes JSON avant validation — actif
+API-23 — operationId stable pour le client généré — actif
+API-24 — Formats de réponse OpenAPI explicites — actif
 
 ## [Services et repositories (SVC)](services-repositories.md)
 
@@ -79,10 +93,12 @@ SVC-06 — Ancien ResourcePermissions — remplacé par SVC-12
 SVC-07 — Ancien RecetteContenuUpdater — remplacé par API-15
 SVC-08 — Construire le détail DTO dans la transaction — à arbitrer
 SVC-09 — Ancien catalogue de tags — remplacé par SVC-13
-SVC-10 — Purge des tags orphelins différée — différé
+SVC-10 — Purge des tags orphelins différée — remplacé par SVC-14
 SVC-11 — Ancien mode de requête sans flush prématuré — remplacé par API-15
 SVC-12 — Droits de lecture en repository, écriture en service — actif
-SVC-13 — Tags normalisés et visibles selon les recettes — actif
+SVC-13 — Tags normalisés et visibles selon les recettes — remplacé par SVC-14
+SVC-14 — Purge de tag orphelin protégée contre la concurrence — actif
+SVC-15 — Préserver les méthodes communes restaurées après revue — actif
 
 ## [Sécurité et authentification (SEC)](securite-auth.md)
 
@@ -91,7 +107,7 @@ SEC-02 — Ancienne session cookie et jeton CSRF — remplacé par SEC-03
 SEC-03 — JWT et refresh alignés sur l’exemple retrouvé — actif
 SEC-04 — Connexion par mail normalisé et BCrypt — actif
 SEC-05 — Inscription distincte, sans mot de passe dans les sorties — actif
-SEC-06 — JWT à identité stable, compte actif revérifié — actif
+SEC-06 — JWT à identité stable, compte revérifié — actif
 SEC-07 — Refresh opaque, hash en base et cookie HttpOnly — actif
 SEC-08 — Rotation et révocation de famille commitée — actif
 SEC-09 — Sept jours glissants sans maximum absolu ni purge — actif
@@ -108,7 +124,7 @@ SEC-19 — EtatRecette obligatoire, sans défaut backend — actif
 SEC-20 — Recette masquée comme introuvable — actif
 SEC-21 — Swagger manuel pour le JWT, cookie refresh automatique — actif
 SEC-22 — Suppression de compte complète hors périmètre TP — différé
-SEC-23 — Retrait de son activité après masquage à décider — à arbitrer
+SEC-23 — Retrait d’activité après masquage partiellement permis — à arbitrer
 SEC-24 — Anti-abus et opérations sensibles non arbitrés — à arbitrer
 SEC-25 — Refresh sérialisé par verrou SQL personne — actif
 SEC-26 — DELETE compte retiré du périmètre du TP — actif
@@ -154,10 +170,11 @@ PUB-06 — Nouvelle recette pour une variante, copie côté client — actif
 PUB-07 — DELETE physique avant publication, archivage ensuite — remplacé par PUB-13
 PUB-08 — Photo publiée protégée aussi sur l’API image — remplacé par IMG-24
 PUB-09 — Gel après publication — remplacé par PUB-13
-PUB-10 — Précondition client contre les anciens formulaires à décider — à arbitrer
+PUB-10 — Précondition client contre les anciens formulaires — remplacé par API-19
 PUB-11 — Verrou pessimiste parent commun aux écritures — à arbitrer
 PUB-12 — Version technique distincte d’une révision métier — actif
 PUB-13 — Contenu figé au premier avis — actif
+PUB-14 — Version du parent après remplacement de collections — actif
 
 ## [Erreurs (ERR)](erreurs.md)
 
@@ -172,6 +189,7 @@ ERR-08 — POST associations strict, sans upsert — actif
 ERR-09 — Contraintes SQL nommées seulement, pas d’analyse du message — actif
 ERR-10 — Messages d’authentification génériques — actif
 ERR-11 — Gestionnaire réécrit, causes reconnues — actif
+ERR-12 — Fonctionnalité non disponible — actif
 
 ## [Outillage et conventions (OUT)](outillage.md)
 
@@ -202,6 +220,18 @@ OUT-24 — Copieur aligné sur Bean Validation : propriété = attribut + getter
 OUT-25 — Rangement cohérent des couches par domaine — actif
 OUT-26 — Tests ciblés quand utiles, jamais systématiques — actif
 OUT-27 — Scénario HTTP pour vérifier les contrats V2 — actif
+OUT-28 — Threads virtuels activés pour le backend — actif
+OUT-29 — Proxy de développement prévu pour le front — actif
+OUT-30 — Jeu d'essai conditionnel créé par les services — actif
+OUT-31 — Mettre springdoc à jour pour OpenAPI 3.1 — actif
+
+## [Front Nuxt (FRONT)](frontend.md)
+
+FRONT-01 — Nuxt 4 avec template UI et Tailwind — actif
+FRONT-02 — npm sans gestionnaire global, dépôt Git à la racine — actif
+FRONT-03 — Palette Mijote cohérente en clair et sombre — actif
+FRONT-04 — Logo en composant Vue inline, SVG conservé — actif
+FRONT-05 — Menu propre au projet dans la racine de l'application — actif
 
 ## À ne pas reproposer
 
@@ -213,6 +243,7 @@ MOD-05 — Rétablir un ID artificiel en plus des deux FK des associations.
 MOD-06 — Remplacer sans nouveau besoin la clé partagée par des clés dédiées ou IdClass.
 MOD-08 — Faire échouer hashCode quand une entité n’a pas encore d’ID.
 MOD-15 — Créer un DTO d’entrée date/heure/fuseau pour les dates techniques de ce projet.
+MOD-13 — Garder le favori sur Consultation : remplacé par un Favori séparé.
 DTO-02 — Générer les champs DTO ou un parent Definition invisible dans les sources IDE.
 DTO-03 — Revenir au DTO unique pour tous les contrats.
 DTO-05 — Réintroduire des parents métier CommunDto et des getters redéfinis pour les obligations.
@@ -230,7 +261,7 @@ API-05 — Charger systématiquement la ressource avant de valider les valeurs P
 API-06 — Ajouter une revalidation générale systématique après fusion du PATCH.
 API-08 — Remplacer le détail intégré par des liens seuls ou ajouter des routes imbriquées sans besoin.
 SVC-09 — Renommer ou supprimer globalement les tags partagés via le CRUD utilisateur.
-SVC-10 — Purger naïvement les tags inutilisés sans gérer les créations et liens concurrents.
+SVC-10 — Purger naïvement sans gérer créations/liens concurrents ; la purge protégée est autorisée (SVC-14).
 SEC-01 — Rétablir HTTP Basic, le compte temporaire ou un dev qui contourne les protections actuelles.
 SEC-02 — Revenir à JSESSIONID et auth/csrf pour remplacer le JWT/refresh validé.
 SEC-03 — Limiter la référence aux anciens exemples JWT simples sans refresh.
@@ -252,9 +283,9 @@ PUB-02 — Créer révisions de favoris, avertissements de modification ou histo
 PUB-03 — Actualiser datePublication à chaque restauration ou republication.
 PUB-05 — Revenir au gel déclenché par première publication.
 PUB-06 — Ajouter une copie de recette gérée automatiquement par le backend.
-PUB-07 — Conditionner l’archivage à une vue tierce ou préserver un accès permanent par favori.
+PUB-07 — Archiver les recettes déjà publiées ou conditionner la suppression à une vue tierce.
 ERR-02 — Remplacer toute exception métier par les seules exceptions Spring Security.
-ERR-08 — Transformer un POST d’association en upsert, écrasement ou retry automatique.
+ERR-08 — Transformer le POST d’avis en upsert, écrasement ou retry automatique ; le POST de vue reste l’exception explicitement prévue.
 OUT-02 — Revenir à une base PostgreSQL sans volume de persistance.
 OUT-04 — Transformer le catalogue java-socle en application Maven de démonstration.
 OUT-05 — Imposer deux constructeurs d’entité après la correction vers NoArgsConstructor seul.
@@ -263,3 +294,6 @@ OUT-09 — Remplacer les Check retirés par des CheckConstraint manuels sans nou
 OUT-16 — Exécuter automatiquement les tests en s’appuyant sur un ancien accord ponctuel.
 OUT-17 — Appliquer toutes les recommandations des audits sans arbitrage utilisateur.
 OUT-18 — Redemander mécaniquement un niveau pour une direction déjà précisément autorisée.
+FRONT-02 — Installer pnpm globalement pour suivre le gestionnaire choisi par le template.
+FRONT-03 — Forcer le mode clair et supprimer la prise en charge du mode sombre.
+FRONT-04 — Réintroduire `v-html` pour afficher le logo.

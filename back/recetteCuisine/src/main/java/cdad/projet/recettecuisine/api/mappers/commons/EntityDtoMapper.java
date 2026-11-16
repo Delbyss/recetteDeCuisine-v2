@@ -14,6 +14,6 @@ public interface EntityDtoMapper<E, W, P, L> {
     L toDto(E entity);
     E toEntity(W request, @Context EntityReferences references);
     void replace(W request, @MappingTarget E entity, @Context EntityReferences references);
-    /** Ne recopie que les champs envoyés (DTO SuiviChamps + ConditionsPatch) ; un null envoyé efface. */
+    /** Ne recopie que les champs envoyés (DTO SuiviPresenceChamps + ConditionsPatch) ; un null envoyé efface. */
     void patch(P request, @MappingTarget E entity, @Context EntityReferences references);
 }

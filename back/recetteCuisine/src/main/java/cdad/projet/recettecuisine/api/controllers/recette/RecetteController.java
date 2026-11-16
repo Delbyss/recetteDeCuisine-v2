@@ -78,7 +78,7 @@ public class RecetteController extends CrudControllerSupport<Recette, Long, Rece
         return ResponseEntity.ok(recetteMapper.toDto(recettes.updateWith(id, replaceChanges(request), recetteMapper.toContenu(request))));
     }
 
-    /** PATCH : @Valid ne vérifie que les champs envoyés, le mapper ne recopie qu'eux (voir SuiviChamps). */
+    /** PATCH : @Valid ne vérifie que les champs envoyés, le mapper ne recopie qu'eux (voir SuiviPresenceChamps). */
     @PatchMapping(value = "{id}/", consumes = "application/json")
     public ResponseEntity<RecetteLectureDto> patch(@PathVariable Long id, @Valid @RequestBody RecetteModificationDto request) {
         return ResponseEntity.ok(recetteMapper.toDto(recettes.updateWith(id, patchChanges(request), recetteMapper.toContenu(request))));

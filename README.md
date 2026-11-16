@@ -71,9 +71,10 @@ Ouvrir <http://localhost:8085> et saisir :
 - Base de données : `recette_cuisine`
 
 Adminer permet d'inspecter les tables, contraintes et données, et d'exécuter du SQL.
-Une base neuve ne contient pas de données métier initiales. La première inscription
-sans image choisie génère au besoin une image STANDARD avec un vrai PNG local.
-Les JPEG/PNG personnels sont envoyés via `/api/v1/images/upload/`, avec contrôle
+Un jeu de démonstration est chargé si activé et si la base est vide (`JEU_ESSAI=false`
+pour le désactiver). Les images STANDARD proviennent des ressources du backend ;
+un profil sans image choisie reste sans image.
+Les JPEG/PNG personnels sont envoyés via `POST /api/v1/images/`, partie multipart `fichier`, avec contrôle
 du contenu réel et accès public seulement pendant leur utilisation. Voir
 [le fonctionnement et les limites des images](docs/images.md).
 
@@ -96,4 +97,15 @@ sur la machine locale.
 
 ## Compiler
 
-Dans `back/recetteCuisine` : `mvn verify`.
+Dans `back/recetteCuisine` : `sh mvnw verify`.
+Les tests sont désactivés par défaut dans le POM : cette commande ne prouve pas leur réussite.
+
+## Documentation et tests V2
+
+- [Contrats API](docs/api.md), [modèle métier](docs/modele-metier-recettes.md), [DTO/mappers](docs/dto-mappers.md).
+- [Tests : commandes, isolation et limites](docs/tests.md).
+- Tests du copieur : `sh mvnw test -Pcopieur`.
+- Scénarios HTTP, instance dédiée déjà démarrée : `bash src/test/http/scenario.sh 18080`
+  et `bash src/test/http/auth.sh 18080` depuis le backend.
+
+Les audits datés d'octobre sont historiques (V1), pas la description du contrat actuel.

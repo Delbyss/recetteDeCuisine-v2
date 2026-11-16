@@ -1,6 +1,6 @@
 package cdad.projet.recettecuisine.api.jackson;
 
-import cdad.projet.recettecuisine.api.dtos.commons.SuiviChamps;
+import cdad.projet.recettecuisine.api.dtos.commons.SuiviPresenceChamps;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -13,17 +13,17 @@ import tools.jackson.databind.deser.SettableBeanProperty;
 import tools.jackson.databind.deser.ValueDeserializerModifier;
 
 /**
- * Pendant la lecture JSON → DTO, inscrit chaque champ lu dans la liste du DTO ({@link SuiviChamps}).
+ * Pendant la lecture JSON → DTO, inscrit chaque champ lu dans la liste du DTO ({@link SuiviPresenceChamps}).
  * Un champ envoyé à {@code null} est inscrit aussi ; un champ absent ne l'est pas.
- * Récursif sans code en plus : un objet imbriqué {@link SuiviChamps} est lu par le même mécanisme.
- * Ne concerne que les classes qui implémentent {@link SuiviChamps} ; les autres DTO sont lus normalement.
+ * Récursif sans code en plus : un objet imbriqué {@link SuiviPresenceChamps} est lu par le même mécanisme.
+ * Ne concerne que les classes qui implémentent {@link SuiviPresenceChamps} ; les autres DTO sont lus normalement.
  */
-public final class SuiviChampsJackson extends ValueDeserializerModifier {
+public final class SuiviPresenceChampsJackson extends ValueDeserializerModifier {
 
     @Override
     public BeanDeserializerBuilder updateBuilder(DeserializationConfig config, BeanDescription.Supplier bean,
             BeanDeserializerBuilder builder) {
-        if (!SuiviChamps.class.isAssignableFrom(bean.getBeanClass())) return builder;
+        if (!SuiviPresenceChamps.class.isAssignableFrom(bean.getBeanClass())) return builder;
         List<SettableBeanProperty> proprietes = new ArrayList<>();
         builder.getProperties().forEachRemaining(proprietes::add);
         // Chaque propriété est enveloppée : même lecture qu'avant, puis inscription du nom.
@@ -41,13 +41,13 @@ public final class SuiviChampsJackson extends ValueDeserializerModifier {
         @Override
         public void deserializeAndSet(JsonParser parser, DeserializationContext context, Object dto) {
             super.deserializeAndSet(parser, context, dto);
-            ((SuiviChamps) dto).noterEnvoye(getName());
+            ((SuiviPresenceChamps) dto).noterEnvoye(getName());
         }
 
         @Override
         public Object deserializeSetAndReturn(JsonParser parser, DeserializationContext context, Object dto) {
             Object resultat = super.deserializeSetAndReturn(parser, context, dto);
-            ((SuiviChamps) dto).noterEnvoye(getName());
+            ((SuiviPresenceChamps) dto).noterEnvoye(getName());
             return resultat;
         }
     }

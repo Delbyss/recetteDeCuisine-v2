@@ -63,10 +63,10 @@ Le document historique repositories-services contient encore des limites désorm
 - Écarté : Renommage ou suppression globale via le CRUD utilisateur — non retenus ; utiliser les liens recette.
 
 ### SVC-10 — Purge des tags orphelins différée
-- Statut : différé
+- Statut : remplacé par SVC-14
 - Source : 2026-10-21 (session [05-2026-10-20.md, l. 1443](/home/h-delaplace/.local/state/cerveau-recette/sessions/05-2026-10-20.md#L1443)) ; commit `c85104f` ; doc [docs/authentification.md#tags](../../docs/authentification.md#tags)
-- Choix : Laisser les tags inutilisés en base ; ne pas ajouter de purge automatique naïve.
-- Pourquoi : L’utilisateur l’accepte seulement si elle reste simple et sûre ; la concurrence avec création/réutilisation et nouveaux liens rend ce nettoyage non trivial.
+- Choix : L’ancienne décision laissait les tags inutilisés en base, sans purge.
+- Pourquoi : La purge n’était acceptée que si elle restait simple et sûre ; la concurrence avec créations, réutilisation et nouveaux liens la rendait non triviale.
 
 ### SVC-11 — Ancien mode de requête sans flush prématuré
 - Statut : remplacé par API-15
@@ -85,9 +85,23 @@ Le document historique repositories-services contient encore des limites désorm
 - Code : `AbstractService`, repositories concernés, `RecetteRepository.VISIBLE`.
 
 ### SVC-13 — Tags normalisés et visibles par leurs recettes
-- Statut : actif
+- Statut : remplacé par SVC-14
 - Source : 2026-11-04 (discussion du jour, règles de tags l. 80-105) ; commit `a80a39c`
 - Choix : Normaliser les noms en première lettre majuscule et reste minuscule (`AAA` → `Aaa`), dédupliquer sans tenir compte de la casse, et autoriser lettres (accents français), chiffres et `_` avec au moins une lettre. Les résultats sont filtrés selon les recettes visibles ; un tag orphelin reste en base mais n’est pas listé. Pas de renommage global.
 - Pourquoi : Appliquer la demande de casse uniforme et les règles de caractères explicitement données par l’utilisateur, tout en limitant les tags visibles à ceux des recettes consultables.
 - Écarté : Espaces, ponctuation, tiret, `&`, et catalogue public de tags orphelins.
 - Code : `Tag`, `TagServiceImpl`, `TagRepository`, `RecetteRepository.VISIBLE`.
+
+### SVC-14 — Purge de tag orphelin protégée contre la concurrence
+- Statut : actif
+- Source : 2026-11-05 (session) ; second audit non commité
+- Choix : Les tags ne sont créés que depuis les recettes ; après retrait de liens ou suppression d’une recette, purger ceux qui sont encore inutilisés. Si un tag est réajouté, le conserver. Une FK connue (`fk_recette_tags_tag`) en concurrence devient un 409. La recherche `?nom=` est un préfixe normalisé ; le tri privilégie le nombre de recettes publiques puis le nom (compteur public seulement, retenu pour simplicité). Un tag est visible s’il est lié à une recette publique ou à une recette de l’utilisateur. Le filtre de recette `?tag=` respecte la visibilité : masquage donne une page vide, et un tag est gardé tant qu’une recette privée l’utilise.
+- Pourquoi : Nettoyer les tags sans suppression naïve qui ferait perdre un tag réutilisé ; le compteur public a été retenu « au plus simple ».
+- Code : `RecetteServiceImpl`, `TagServiceImpl`.
+- Revenir dessus si : Confirmer la gestion de la contrainte FK en production PostgreSQL ; le second audit est non commité.
+
+### SVC-15 — Préserver les méthodes communes restaurées après revue
+- Statut : actif
+- Source : 2026-11-05 (session, revue du diff) ; second audit non commité
+- Choix : Conserver dans les services et `AbstractService` les quatre méthodes communes `update`, `delete`, `count` et `existsById` ; elles ont été restaurées dans le diff après revue.
+- Pourquoi : L’utilisateur craint l’impact global d’une modification du socle commun. Le changement demandé dans ce cas était de restaurer les méthodes ; seuls les commentaires explicatifs diffèrent.

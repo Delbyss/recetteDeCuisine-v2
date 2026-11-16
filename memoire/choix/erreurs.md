@@ -25,8 +25,8 @@ Le gestionnaire a été réécrit le 04/11. Les anciennes vérifications de diff
 
 ### ERR-04 — Erreurs de champ sans valeurs rejetées ni traces
 - Statut : actif
-- Source : commit `de68762` ; doc [docs/erreurs-api.md#validation-et-messages-publics](../../docs/erreurs-api.md#validation-et-messages-publics)
-- Choix : Limiter errors à field/message, dédupliqués et triés ; utiliser $ pour une erreur globale. Ne pas sérialiser valeurs rejetées, objets Java ou causes. Une sortie invalide est une 500, pas une 400 client.
+- Source : commit `de68762` ; 2026-11-05 (session, second audit non commité) ; doc [docs/erreurs-api.md#validation-et-messages-publics](../../docs/erreurs-api.md#validation-et-messages-publics)
+- Choix : Limiter errors à field/message, dédupliqués et triés ; utiliser $ pour une erreur globale. Ne pas sérialiser valeurs rejetées, objets Java ou causes. Une sortie invalide est une 500, pas une 400 client. La validation du nom de tag dans une recette mappe l’erreur vers `tags[i]` via `BadRequestException.surChamp`.
 - Pourquoi : Éviter les fuites tout en donnant des messages de validation exploitables.
 
 ### ERR-05 — Statuts et en-têtes MVC préservés
@@ -51,10 +51,10 @@ Le gestionnaire a été réécrit le 04/11. Les anciennes vérifications de diff
 
 ### ERR-08 — POST des associations strict, sans upsert ni retry automatique
 - Statut : actif
-- Source : 2026-11-04 (discussion du jour, règles associations) ; commits `a80a39c`, `5fab064` ; contrat antérieur du 23/10
-- Choix : Refuser un second avis, une consultation ou un lien tag avec le même couple en 409, sans modifier l’existant. Garder les créations d’association strictes et les contraintes SQL connues ; la logique actuelle n’emploie plus le verrou parent décrit par l’ancienne implémentation.
+- Source : 2026-11-04 (discussion du jour, règles associations) ; commits `a80a39c`, `5fab064` ; 2026-11-05 (session et second audit non commité) ; contrat antérieur du 23/10
+- Choix : La création d’un avis existant reste stricte et ne l’écrase pas. La consultation de vue est une exception explicite : POST fait un upsert par personne/recette. Le favori passe par PUT/DELETE idempotents, et non POST. Les contraintes SQL connues gardent leur 409.
 - Pourquoi : Préserver l’association déjà créée plutôt que l’écraser silencieusement.
-- Écarté : Upsert, écrasement du contenu existant ou retry automatique — non retenus dans la règle validée.
+- Écarté : Upsert d’avis, écrasement d’un avis existant ou retry automatique. Le POST de vue est l’exception validée ; voir API-16.
 
 ### ERR-09 — Contraintes SQL nommées seulement, pas d’analyse du message
 - Statut : actif
@@ -72,8 +72,15 @@ Le gestionnaire a été réécrit le 04/11. Les anciennes vérifications de diff
 
 ### ERR-11 — Gestionnaire réécrit, exceptions fermées et causes reconnues
 - Statut : actif
-- Source : 2026-11-04 (discussion du jour, erreurs l. 1450-1490) ; commit `5fab064`
-- Choix : `GlobalExceptionHandler` reconnait les erreurs connues en parcourant la chaîne de causes : Bean Validation au commit en 400, verrous et contraintes SQL connues en 409, SQL inconnue en 500. `BusinessException` est sealed (400/403/404/409/413), `ContentTooLargeException` donne 413 et `UnauthorizedException` est retirée. Les messages de saisie sont explicites ; 401/403 d’auth restent génériques.
+- Source : 2026-11-04 (discussion du jour, erreurs l. 1450-1490) ; commits `5fab064`, `2fcafcf` (opérations 501)
+- Choix : `GlobalExceptionHandler` reconnait les erreurs connues en parcourant la chaîne de causes : Bean Validation au commit en 400, verrous et contraintes SQL connues en 409, SQL inconnue en 500. `BusinessException` est sealed pour les erreurs métier 400/403/404/409/413/501 ; `ContentTooLargeException` donne 413 et `UnauthorizedException` est retirée. 501 indique une fonctionnalité non disponible ; les messages 401/403 d’auth restent génériques.
 - Pourquoi : Refonte demandée pour un handler propre, couvrant les cas connus avec des messages clairs hors sécurité.
 - Code : `GlobalExceptionHandler`, `BusinessException`, `ContentTooLargeException`.
 - Revenir dessus si : Valider les verrous de recette V2 sur PostgreSQL ; l’ancienne revue de diff Old ne correspond plus à l’état du code.
+
+### ERR-12 — Fonctionnalité non disponible
+- Statut : actif
+- Source : 2026-11-05 (session) ; commit `2fcafcf`
+- Choix : Les opérations de changement de mail ou mot de passe répondent 501, fonctionnalité non disponible.
+- Pourquoi : Distinguer une fonction volontairement indisponible d’une erreur serveur.
+- Code : `NotImplementedException`.

@@ -1,18 +1,26 @@
 # Actuel — objectif et travail en cours
 
-**Objectif** : terminer le TP backend recettes proprement, sans sur-industrialisation. Le front est hors périmètre pour l’instant.
+**Objectif** : terminer le TP recettes proprement. L'attention est actuellement revenue au client front Nuxt ; voir [frontend.md](frontend.md).
 
-## État au 2026-11-04
-- `a80a39c` : droits d’accès, recette complète, gel du contenu dès le premier avis, et module image.
-- `5fab064` : ménage du code/API/tests et réécriture du gestionnaire d’erreurs.
-- Travail non commité : enregistrement des vues par `POST /recettes/{id}/vue/` et compteur `nombreVues` calculé. Vérifié dans la session du jour (scénario 125/125).
-- Le diff de travail et le contenu des deux commits ont été vérifiés le 04/11. La doc `docs/` est ancienne et ne décrit plus les routes actuelles ; Swagger est la référence API mentionnée dans la session.
+## État au 2026-11-09
+- Backend : modifications du 09/11 non commitées. Jeu d'essai en place; springdoc 3.1.1; nettoyage/validation des textes; règles des listes et des tags propagées par le copieur; operationId et formats de réponse OpenAPI améliorés.
+- Vérifications rapportées : scénarios HTTP 198/198 lors des changements de listes et tags; après les trois correctifs de revue du copieur, 49 tests du copieur réussis. Le scénario HTTP n'est pas rapporté relancé après ces trois correctifs.
+- Copieur : lire [CAS-COPIEUR.md](../../back/recetteCuisine/src/main/java/cdad/projet/recettecuisine/utils/copiecontraintes/CAS-COPIEUR.md) avant de le reprendre. Les cas A–P restent documentés pour plus tard; l'extraction du copieur en bibliothèque Git distincte est envisagée, pas faite.
+- Front : `app.vue` contient `UApp`, `TemplateMenu` et `NuxtPage`; le menu montre le logo et un bouton de thème temporaire. Hey API a été testé dans un scratchpad, mais n'est pas installé dans le front.
 
 ## Tâches ouvertes
-- Travail ouvert : les vues sont codées et validées, mais non commitées. Décider du commit.
-- F06 : l’ancienne vérification du diff Old est caduque ; la réécriture 409 V2 est en place. Validation concurrence V2 des recettes encore ouverte, voir [F06](F06-conflits-409.md).
-- Restent à arbitrer/vérifier F01 (formulaire ancien), F08 (retrait d’activité sur recette masquée), F09 (challenge Bearer), F02 (anti-abus), open-in-view, et une éventuelle mise à jour de `docs/` périmée. Détails dans [audit-restant.md](audit-restant.md).
-- Le scratchpad de travail existe ; son nettoyage attend un accord explicite.
+- Front : choisir et intégrer le client généré depuis OpenAPI; Hey API/Zod restent à évaluer. Le front doit consommer les routes et les operationId stables.
+- OpenAPI : décider si les réponses d'erreur `ProblemDetail`/`InputError` seront documentées. Le format existe au runtime, mais n'est pas ajouté aux opérations dans la doc.
+- OpenAPI : retirer la branche morte documentant `POST /tags/` et corriger le commentaire périmé dans `RecetteContenuDto`.
+- F06 : vérifier complètement la concurrence des écritures recette V2 sur PostgreSQL ; voir [F06](F06-conflits-409.md).
+- PUT d'une recette figée avec listes identiques : comportement 409 implémenté, arbitrage ouvert.
+- N+1 avis/commentaires non mesuré; F08 pour activités sur recette masquée; F09 challenge Bearer/open-in-view/docs; voir [audit restant](audit-restant.md).
+- Front : primary/secondary/neutral de `app.config.ts` restent green/slate au lieu de terracotta/olive/taupe; décider si les aligner. Revalider aussi le proxy de développement (OUT-29).
+- Temporaires de sessions : voir [outils](../temporaire/notes/outils.md); ne pas nettoyer sans accord.
+
+## À revérifier
+- L'état courant du serveur local sur 8080 n'a pas été revérifié pendant ce rangement.
+- Les vulnérabilités et scripts d'installation npm rapportés, la pipette de couleur et l'existence des dossiers temporaires ne sont pas revérifiés.
 
 ## Réflexions en cours
-- Architecture (discussion du 03/11) : l’utilisateur voit un intérêt aux interfaces de service pour poser les opérations attendues et leurs règles métier avant les contrôleurs. Aucun changement décidé ; regroupement `associations/` ou renommage `_associations` toujours ouvert.
+- Architecture backend (03/11) : interfaces de service et regroupement `associations/` ou `_associations` encore ouverts.

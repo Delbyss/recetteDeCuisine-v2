@@ -93,24 +93,44 @@ Les contrats de champs restent dans les documents cités ; les choix provisoires
 - Revenir dessus si : Confirmer si le défaut reste souhaité ou si portions doit être fourni par le client.
 
 ### MOD-13 — Consultation regroupe historique et favori
-- Statut : actif
+- Statut : remplacé par MOD-16
 - Source : 2026-10-14 (session [01-2026-10-12.md, l. 634](/home/h-delaplace/.local/state/cerveau-recette/sessions/01-2026-10-12.md#L634)) ; commit `ff6a631` ; doc [docs/modele-metier-recettes.md#consultation--historique-utilisateur-et-statut-favori](../../docs/modele-metier-recettes.md#consultation--historique-utilisateur-et-statut-favori)
 - Choix : Conserver une Consultation par personne/recette, avec dernière vue et booléen favori ; ne pas créer une table Favori séparée. Le favori ne constitue pas automatiquement une nouvelle vue.
 - Pourquoi : L’utilisateur corrige le modèle : la liaison représente d’abord la vue et peut aussi porter le favori ; la forme a été implémentée.
 - Code : `Consultation` (`models.associations`).
-- Revenir dessus si : Définir le traitement des visiteurs anonymes ; voir API-16.
+- Remplacé le 2026-11-05 : le favori a sa propre entité ; Consultation ne porte que les vues.
 
 ### MOD-14 — Un avis par personne et recette
 - Statut : actif
-- Source : 2026-10-13–14 (session [01-2026-10-12.md, l. 550](/home/h-delaplace/.local/state/cerveau-recette/sessions/01-2026-10-12.md#L550)) ; commit `ff6a631` ; doc [docs/modele-metier-recettes.md#avis--étoiles-et-commentaire](../../docs/modele-metier-recettes.md#avis--étoiles-et-commentaire)
-- Choix : Conserver une note et un commentaire dans un seul Avis identifié par le couple personne/recette, sans date supplémentaire inventée. Le document métier laisse encore « un seul avis/note » à confirmer, alors que la clé composée et le contrat de création stricte l’imposent.
-- Pourquoi : L’utilisateur demande un seul commentaire ; le couple comme PK impose une seule note associée.
-- Revenir dessus si : Les conditions d’édition de la date du commentaire doivent être tranchées ; l’auto-évaluation est désormais refusée par le service. Les autres conditions d’édition restent à vérifier.
+- Source : 2026-10-13–14 (session [01-2026-10-12.md, l. 550](/home/h-delaplace/.local/state/cerveau-recette/sessions/01-2026-10-12.md#L550)) ; commit `ff6a631` ; 2026-11-05 (session) ; commit `1845deb` (date et édition)
+- Choix : Un Avis par personne/recette porte une note de 1 à 5, un texte facultatif et `dateAvis`, mise à jour lors de l’édition. L’auteur peut modifier ou supprimer son avis ; l’auto-évaluation est interdite.
+- Pourquoi : L’utilisateur avait demandé un seul commentaire/avis par personne et recette ; le couple donne une seule évaluation et son texte reste facultatif.
+- Code : `Avis` (associations).
 
 ### MOD-15 — Dates techniques en Instant, produites par le serveur
 - Statut : actif
-- Source : 2026-10-14 (session [01-2026-10-12.md, l. 1653](/home/h-delaplace/.local/state/cerveau-recette/sessions/01-2026-10-12.md#L1653)) ; commit `b9eb890` ; doc [docs/dto-mappers.md](../../docs/dto-mappers.md)
-- Choix : Utiliser Instant et des réponses ISO 8601 ; ne pas créer de DTO de saisie date/heure/fuseau pour ce projet. Europe/Paris concerne la présentation éventuelle, pas le stockage.
-- Pourquoi : L’utilisateur confirme que le projet reçoit les dates du serveur et n’en soumet pas.
+- Source : 2026-10-14 (session [01-2026-10-12.md, l. 1653](/home/h-delaplace/.local/state/cerveau-recette/sessions/01-2026-10-12.md#L1653)) ; commit `b9eb890` ; 2026-11-05 (session) ; second audit non commité ; doc [docs/dto-mappers.md](../../docs/dto-mappers.md)
+- Choix : Utiliser Instant et des réponses ISO 8601 ; ne pas créer de DTO de saisie date/heure/fuseau pour ce projet. Le second audit ajoute `Horodatage.maintenant()`, tronqué à la microseconde, pour les dates métier hors authentification (qui conserve `Clock`). Europe/Paris concerne la présentation éventuelle, pas le stockage.
+- Pourquoi : L’utilisateur confirme que le projet reçoit les dates du serveur et n’en soumet pas. La précision à la microseconde permet d’éviter un écart entre la date retournée au POST et sa relecture en PostgreSQL.
 - Écarté : DTO de date locale et fuseau en entrée — besoin retiré après clarification.
+
+### MOD-16 — Favori indépendant de Consultation
+- Statut : actif
+- Source : 2026-11-05 (session) ; commit `2fcafcf`
+- Choix : Modéliser `Favori` par personne/recette dans sa propre association. `Consultation` ne garde que les vues ; les lectures sont privées. Le favori peut viser sa propre recette.
+- Pourquoi : Séparer l’action de marquer une recette de son historique de vues.
+- Code : `Favori`, `Consultation`.
+
+### MOD-17 — Commentaire distinct de l’avis
+- Statut : actif
+- Source : 2026-11-05 (session) ; commit `1845deb`
+- Choix : Une recette porte plusieurs commentaires libres, datés (`dateCommentaire`). Pour une suppression douce, `supprime=true` et le texte est effacé ; l’enregistrement reste. Un commentaire ne peut pas être modifié.
+- Pourquoi : Conserver l’emplacement conversationnel sans conserver le contenu retiré.
+- Code : `Commentaire`.
+
+### MOD-18 — Pseudo unique et retrait du champ archive
+- Statut : actif
+- Source : 2026-11-05 (session) ; commit `2fcafcf` (unicité) ; commit `1845deb` (retrait archives) ; retrait des espaces extérieurs : second audit non commité
+- Choix : Le pseudo est contrôlé sans casse dans le service et soumis à une contrainte SQL unique ; la contrainte SQL garantit l’unicité exacte, pas une comparaison insensible à la casse. Le second audit retire les espaces extérieurs avant le contrôle. `archive` a été retiré de `Personne` et `EtatRecette` ne contient plus `ARCHIVE`.
+- Pourquoi : L’unicité du pseudo évite l’usurpation ; l’utilisateur a jugé le champ `archive` inutile.
 

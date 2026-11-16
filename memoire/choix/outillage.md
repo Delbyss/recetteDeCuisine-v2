@@ -6,7 +6,7 @@ Les tests se lancent quand ils sont utiles selon OUT-26 ; les anciens audits ne 
 ### OUT-01 — Socle Java 25, Spring Boot et PostgreSQL
 - Statut : actif
 - Source : 2026-10-12–13 (session [01-2026-10-12.md, l. 177](/home/h-delaplace/.local/state/cerveau-recette/sessions/01-2026-10-12.md#L177)) ; commit `fc54b2b` ; mémoire [du 23/10](../old/cerveau-projet-2026-10-23.md)
-- Choix : Conserver Java 25, Spring Boot 4.1.1, Maven, JPA, Validation et Security, avec PostgreSQL et Adminer dans Docker pour le TP. Le front reste à construire.
+- Choix : Conserver Java 25, Spring Boot 4.1.1, Maven, JPA, Validation et Security, avec PostgreSQL et Adminer dans Docker pour le TP. Le socle Nuxt du front est choisi (FRONT-01).
 - Pourquoi : L’utilisateur demande de reconstruire le backend et de retrouver l’interface minimale de la base ; Adminer est retrouvé dans le compose.
 
 ### OUT-02 — Ancienne base Docker sans persistance
@@ -143,15 +143,15 @@ Les tests se lancent quand ils sont utiles selon OUT-26 ; les anciens audits ne 
 
 ### OUT-23 — Renommer le copieur en `copiecontraintes`, doc courte + Javadoc
 - Statut : actif
-- Source : 2026-11-03 (session Claude, revue du copieur)
+- Source : 2026-11-03 (session Claude, revue du copieur) ; 2026-11-09 (discussion Claude Code, correctifs getters/interfaces, non commité)
 - Choix : Package `utils/copieattribut` → `utils/copiecontraintes` ; classes `CopieConstraint` → `CopieContraintes`, `CopieAnnotationsProcessor` → `LanceurCopieContraintes`, `CopieurAnnotations` → `MoteurCopieContraintes`, `AnnotationsCopiees` → `MarqueurMembreCopie`, `CopieEffectuee` → `TamponCopieDto`, `VerificationCopieAttributs` → `VerificationCopieDemarrage` ; constantes `COPY/REMOVE/APPLIED/INJECTED` → `CONFIGURATION/EXCLUDE/TAMPON_DTO/MARQUEUR_MEMBRE`. Doc `docs/copie-contraintes.md` réduite (rôle/utilisation, architecture) ; le détail passe en Javadoc. Logique inchangée.
 - Pourquoi : Noms franglais et proches (`CopieurAnnotations`/`AnnotationsCopiees`) peu clairs ; l'utilisateur veut comprendre en ouvrant le code. Ce qui est copié = contraintes, pas tous les attributs.
 - Revenir dessus si : Les anciens noms réapparaissent dans `choix/` (entrées antérieures réécrites aux nouveaux noms ; doc complète d'origine : `../recetteDeCuisineOld/docs/copie-attributs.md`).
 
 ### OUT-24 — Copieur aligné sur Bean Validation : propriété = attribut + getters
 - Statut : actif
-- Source : 2026-11-03 (session Claude)
-- Choix : Le copieur raisonne en propriétés (`ProprieteBean`) : contraintes de l'attribut et des getters de toute la hiérarchie source cumulées (identiques fusionnées, différentes regroupées dans le conteneur répétable, non répétable différente = erreur) ; côté DTO, copie sur l'attribut sinon sur le getter. Getter reconnu comme Hibernate Validator 9.1 (`GetterBeanValidation` : get non void, is/has boolean primitif, non static/synthétique, sans paramètre). Include/Exclude sur attribut ou getter, contradiction = erreur. Attribut hérité d'un parent DTO partagé recevant une règle = blocage avec explication et solutions (getter à redéfinir, ou même contrainte dans le parent) ; génération automatique du getter refusée (invisible, dépend de la visibilité du parent). Contraintes posées sur un getter : (i) console + section facultative du rapport. VERSION 6.
+- Source : 2026-11-03 (session Claude) ; 2026-11-09 (discussion Claude Code, correctifs getters/interfaces, non commité)
+- Choix : Le copieur raisonne en propriétés (`ProprieteBean`) : contraintes de l'attribut et des getters de toute la hiérarchie source cumulées (identiques fusionnées, différentes regroupées dans le conteneur répétable, non répétable différente = erreur) ; côté DTO, copie sur l'attribut sinon sur le getter. Getter reconnu comme Hibernate Validator 9.1 (`GetterBeanValidation` : get non void, is/has boolean primitif, non static/synthétique, sans paramètre). Getters seuls pris en compte; les annotations de type dans leurs retours sont lues. Les interfaces métier et leurs types génériques sont aussi parcourus, et leur configuration entre dans l'empreinte de vérification. Include/Exclude sur attribut ou getter, contradiction = erreur. Attribut hérité d'un parent DTO partagé recevant une règle = blocage avec explication et solutions (getter à redéfinir, ou même contrainte dans le parent) ; génération automatique du getter refusée (invisible, dépend de la visibilité du parent). Contraintes posées sur un getter : console + section facultative du rapport. VERSION 8.
 - Pourquoi : Les contraintes sur getter d'entité étaient perdues sans message ; même logique que Bean Validation pour éviter les bugs invisibles.
 - Revenir dessus si : Hibernate Validator change sa règle de getter, ou un parent DTO partagé porte un vrai attribut métier.
 
@@ -175,3 +175,33 @@ Les tests se lancent quand ils sont utiles selon OUT-26 ; les anciens audits ne 
 - Choix : Utiliser `back/recetteCuisine/src/test/http/scenario.sh` comme scénario portable des contrats HTTP. Le profil `copieur` et ses tests restent ; les tests guide et 24 tests repris de Old ont été retirés.
 - Pourquoi : Les tests hérités reposaient sur des contrats d’API et classes supprimés ; le scénario portable couvre les routes HTTP présentes dans la V2.
 - Code : `src/test/http/scenario.sh`, `ImagesDeTest.java`.
+
+### OUT-28 — Threads virtuels activés pour le backend
+- Statut : actif
+- Source : 2026-11-05 (session) ; commit `41b3196`
+- Choix : Garder `spring.threads.virtual.enabled=true` comme optimisation demandée. L’effet effectif sur les threads n’a pas été vérifié dans les logs ; ce réglage ne constitue pas une protection anti-abus.
+- Pourquoi : L’utilisateur a demandé de conserver cette optimisation.
+
+### OUT-29 — Proxy de développement prévu pour le front
+- Statut : actif
+- Source : 2026-11-05 (session) ; non commité
+- Choix : Pour le front local, le proxy de développement est retenu plutôt qu’une nouvelle configuration CORS du back. Aucun proxy n’est configuré ; le proxy Vite prévu le 05/11 reste à revalider avec Nuxt.
+- Pourquoi : Rester sur le flux local souhaité et préserver la vérification d’origine du refresh.
+- Code : `AuthOriginFilter` compare scheme, serverName et serverPort à Origin. Attention technique non vérifiée par un test : `changeOrigin: true` change `Host` et peut provoquer 403. Aucun réglage de bind local du backend n’a été confirmé.
+- Revenir dessus si : Vérifier le comportement dans la configuration Nuxt du front.
+- Mise à jour : 2026-11-06 (discussion, [l. 240–671](/home/h-delaplace/.local/state/cerveau-recette/discussions/2026-11-06.md)) — Nuxt UI choisi et front présent ; aucun proxy Nuxt configuré.
+
+### OUT-30 — Jeu d'essai conditionnel créé par les services
+- Statut : actif
+- Source : 2026-11-09 (session Claude Code, demande de l'utilisateur) ; non commité
+- Choix : Au démarrage, créer un jeu d'essai seulement si la base ne contient aucune personne. Passer par les services pour que les règles métier soient exercées; fournir 3 profils et 11 recettes avec cas publics/privés, interactions et images CC0 accompagnées de leurs licences. L'initialisation est activée par défaut et se désactive avec `JEU_ESSAI=false`.
+- Pourquoi : L'utilisateur veut des données variées et fonctionnelles qui servent aussi de seconde couche de vérification; les appels de service font échouer le démarrage si une règle métier est cassée.
+- Code : `JeuEssai`, `Connexion`, `FichierJeuEssai`, `application.yaml`, `resources/jeu-essai/`.
+
+### OUT-31 — Mettre springdoc à jour pour OpenAPI 3.1
+- Statut : actif
+- Source : 2026-11-09 (session Claude Code, migration demandée par l'utilisateur) ; non commité
+- Choix : Passer springdoc de 3.1.0 à 3.1.1 (swagger-core 2.2.52 à 2.2.55) et conserver OpenAPI 3.1. La nouvelle version documente correctement `@Positive` avec `exclusiveMinimum: 0`.
+- Pourquoi : La version précédente perdait la borne exclusive lors de la génération du schéma 3.1, faisant accepter 0 au client généré alors que le back le refuse. Le correctif upstream existe.
+- Écarté : Contournement local dans le résolveur OpenAPI et retour à OpenAPI 3.0, car la mise à jour de la bibliothèque corrige le défaut sans adaptation maison.
+- Code : `pom.xml`.

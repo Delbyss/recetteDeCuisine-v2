@@ -8,11 +8,11 @@ package cdad.projet.recettecuisine.api.dtos.commons;
  *   <li>champ envoyé avec une valeur : remplacer.</li>
  * </ul>
  * Java n'a qu'un seul « rien » ({@code null}) : sans cette liste, absent et null seraient identiques.
- * <p>Rempli par Jackson ({@code api.jackson.SuiviChampsJackson}), lu par la validation
+ * <p>Rempli par Jackson ({@code api.jackson.SuiviPresenceChampsJackson}), lu par la validation
  * ({@code api.config.ValidationConfiguration}) et par le mapper ({@code api.mappers.commons.ConditionsPatch}).
  * Chaque objet imbriqué qui implémente cette interface a sa propre liste.
  */
-public interface SuiviChamps {
+public interface SuiviPresenceChamps {
 
     /** Appelé par Jackson pour chaque champ lu dans le JSON (nom Java du champ). */
     void noterEnvoye(String champ);

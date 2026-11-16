@@ -1,8 +1,7 @@
-# Associations à clé composée — forme à relire
+# Associations à clé composée — V2
 
-Implémentation du 14 octobre 2026 à la demande utilisateur. Aucun changement
-appliqué à une base existante ; le catalogue `java-socle/code` n'est pas synchronisé
-avec cette proposition avant relecture.
+Structure relue le 10 novembre 2026, sous `persistance/commons/` et
+`persistance/entities/associations/`. Le catalogue java-socle n'est pas synchronisé par cette documentation.
 
 ## Structure
 
@@ -16,7 +15,7 @@ avec cette proposition avant relecture.
   de type Long, égalité/hash par valeur. Pas de paramètres de type JPA opaques :
   les deux types SQL sont concrets ; la généricité est dans les contrats Java.
 - `BaseRepository<T, PK>` et `AbstractService<T, PK, R>` ne figent plus PK à Long.
-  `Service<T, ID>` était déjà générique. Aucun service/repository métier ajouté.
+   Les contrats de service restent génériques en identifiant.
 
 ## Correspondances
 
@@ -25,6 +24,7 @@ avec cette proposition avant relecture.
 | RecetteTag | recette / recette_id | tag / tag_id | (recette_id, tag_id) |
 | Avis | personne / personne_id | recette / recette_id | (personne_id, recette_id) |
 | Consultation | personne / personne_id | recette / recette_id | (personne_id, recette_id) |
+| Favori | personne / personne_id | recette / recette_id | (personne_id, recette_id) |
 
 `@EmbeddedId` désigne l'objet clé ; `@MapsId("cle1")` et `@MapsId("cle2")`
 associent ses composantes aux relations. `@JoinColumn` fournit les noms des
@@ -38,6 +38,10 @@ Uniquement `@NoArgsConstructor`, puis setters :
 
 ```java
 RecetteTag lien = new RecetteTag();
+CompositeId2Long id = new CompositeId2Long();
+id.setCle1(recette.getId());
+id.setCle2(tag.getId());
+lien.setId(id);
 lien.setRecette(recette);
 lien.setTag(tag);
 // Sauvegarde dans une transaction ; références gérées ou obtenues par getReference.
@@ -69,16 +73,10 @@ même clé ; hash stable par type. La clé elle-même compare ses deux valeurs.
 
 ## Vérification et limites
 
-`CompositeAssociationMappingTest` initialise Hibernate 7.4.5 avec dialecte
-PostgreSQL, accès aux métadonnées JDBC désactivé, fournisseur sans connexion
-et génération de schéma désactivée. Il vérifie les trois PK/FK, l'absence d'ID
-technique et de colonnes cle1/cle2, ainsi que l'égalité et la détection de création.
-Deux tests réussis. Aucun contexte Spring ni démarrage application/BDD.
-
-Ce n'est **pas** un test d'insertion/lecture réelle : le report des ID au flush,
-les requêtes repository et les conflits concurrents restent à tester en base de
-test dédiée. Ne pas lancer l'application actuelle pour vérifier sans accord :
-sa configuration `create-drop` peut recréer les tables. Une base à conserver
-nécessiterait une migration explicite avant ce changement de PK.
+L'ancien `CompositeAssociationMappingTest` appartenait à la V1 et n'est plus présent.
+Les scénarios HTTP actuels exercent les associations via leurs parcours métier,
+mais ne remplacent pas un test exhaustif du mapping, des cascades ou de concurrence.
+Utiliser une base/un schéma dédié pour les tests : `create-drop` reste configuré.
+Voir [tests](tests.md).
 
 Référence : [Jakarta Persistence — MapsId](https://jakarta.ee/specifications/persistence/3.2/apidocs/jakarta.persistence/jakarta/persistence/MapsId.html).

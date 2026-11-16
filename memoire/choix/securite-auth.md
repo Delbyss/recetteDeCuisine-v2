@@ -1,6 +1,6 @@
 # Sécurité et authentification (SEC)
 
-Authentification courante : JWT court et refresh en cookie ; autorisations liées au compte actif.
+Authentification courante : JWT court et refresh en cookie ; autorisations liées au compte existant.
 Les stratégies précédentes restent identifiées comme remplacées, sans transformer leurs explications en recommandations actuelles.
 
 ### SEC-01 — Ancien HTTP Basic et sécurité dev permissive
@@ -35,11 +35,11 @@ Les stratégies précédentes restent identifiées comme remplacées, sans trans
 - Pourquoi : Le mot de passe brut sert seulement à produire le hachage ; ne pas le traiter comme une propriété ordinaire de profil.
 - Code : `PersonneInscriptionDto` (`dtos.personne`), `InscriptionServiceImpl` (`service.impl`).
 
-### SEC-06 — JWT à identité stable, compte actif revérifié
+### SEC-06 — JWT à identité stable, compte revérifié
 - Statut : actif
-- Source : commit `c85104f` ; doc [docs/authentification.md#deux-jetons-pas-deux-cookies-dauthentification](../../docs/authentification.md#deux-jetons-pas-deux-cookies-dauthentification)
-- Choix : JWT HS256 à sujet ID stable, sans mail ni mot de passe, expiration absolue 15 minutes. Recharger le compte actif à chaque Bearer ; CurrentPersonne représente cet ID.
-- Pourquoi : Conserver une identité stable même si le mail change ; refuser immédiatement le compte supprimé/archivé à la requête suivante.
+- Source : commit `c85104f` ; commit `1845deb` (retrait archives) ; doc [docs/authentification.md#deux-jetons-pas-deux-cookies-dauthentification](../../docs/authentification.md#deux-jetons-pas-deux-cookies-dauthentification)
+- Choix : JWT HS256 à sujet ID stable, sans mail ni mot de passe, expiration absolue 15 minutes. Recharger le compte existant à chaque Bearer ; `CurrentPersonne` représente cet ID.
+- Pourquoi : Conserver une identité stable même si le mail change ; recharger le compte et refuser l’authentification si le compte n’existe plus ou n’est plus utilisable.
 - Code : `AuthJwtFilter` (`security.jwt`), `CurrentPersonne` (`security`).
 
 ### SEC-07 — Refresh opaque, hash en base et cookie HttpOnly
@@ -60,14 +60,14 @@ Les stratégies précédentes restent identifiées comme remplacées, sans trans
 - Statut : actif
 - Source : commit `c85104f` ; doc [docs/authentification.md#vérifications-et-limites](../../docs/authentification.md#vérifications-et-limites)
 - Choix : Conserver la durée glissante de refresh reprise de l’exemple ; aucune durée maximale absolue distincte ni purge planifiée des familles ajoutée.
-- Pourquoi : raison non documentée
+- Pourquoi : La suppression complète de compte n’est pas nécessaire dans le périmètre du TP.
 - Revenir dessus si : Définir une rétention ou une reconnexion absolue sans supprimer les traces nécessaires à la détection de rejeu.
 
 ### SEC-10 — Logout révoque le refresh, pas le JWT déjà émis
 - Statut : actif
 - Source : commit `c85104f` ; doc [docs/authentification.md#deux-jetons-pas-deux-cookies-dauthentification](../../docs/authentification.md#deux-jetons-pas-deux-cookies-dauthentification) ; mémoire [du 23/10](../old/cerveau-projet-2026-10-23.md)
 - Choix : Logout idempotent efface le cookie et révoque une famille connue ; sans refresh connu, effacement seul. Un JWT déjà émis garde son expiration résiduelle, au plus 15 minutes.
-- Pourquoi : raison non documentée
+- Pourquoi : Le délai de 2 s a été retiré parce que les essais en parallèle le contournent et qu’il n’est pas utile pour ce TP ; les autres mesures dépendent de l’exposition future.
 
 ### SEC-11 — Routes à cookie protégées par JSON et origine
 - Statut : actif
@@ -123,15 +123,15 @@ Les stratégies précédentes restent identifiées comme remplacées, sans trans
 
 ### SEC-19 — EtatRecette obligatoire, sans défaut backend
 - Statut : actif
-- Source : 2026-10-21 (session [05-2026-10-20.md, l. 2032](/home/h-delaplace/.local/state/cerveau-recette/sessions/05-2026-10-20.md#L2032)) ; commit `c85104f` ; doc [docs/api.md#état-et-visibilité-des-recettes](../../docs/api.md#état-et-visibilité-des-recettes)
-- Choix : Remplacer les booléens recette par PUBLIC/PRIVE/ARCHIVE. Auteur voit tous états ; autres seulement PUBLIC. L’état est obligatoire en POST/PUT, omissible mais non nul en PATCH.
+- Source : 2026-10-21 (session [05-2026-10-20.md, l. 2032](/home/h-delaplace/.local/state/cerveau-recette/sessions/05-2026-10-20.md#L2032)) ; commits `c85104f`, `1845deb` ; doc [docs/api.md#état-et-visibilité-des-recettes](../../docs/api.md#état-et-visibilité-des-recettes)
+- Choix : Remplacer les booléens recette par un état obligatoire `PUBLIC`/`PRIVE`, sans défaut backend. L’auteur voit ses recettes dans ces états ; les autres seulement les publiques. Le champ est obligatoire en POST/PUT, omissible mais non nul en PATCH.
 - Pourquoi : L’utilisateur veut que le front choisisse le défaut et que le backend impose seulement l’obligation.
 - Écarté : PRIVE choisi par défaut côté backend — explicitement refusé au profit du choix du front.
 
 ### SEC-20 — Recette masquée comme introuvable
 - Statut : actif
-- Source : 2026-11-04 (discussion du jour, droits) ; commit `a80a39c`
-- Choix : Filtrer recettes, enfants, liens de tags et avis par visibilité ; accès direct via `findVisible` renvoie une 404 ordinaire si la recette est privée ou archivée pour ce demandeur.
+- Source : 2026-11-04 (discussion du jour, droits) ; commits `a80a39c`, `1845deb`
+- Choix : Filtrer recettes, enfants, liens de tags et avis par visibilité ; accès direct via `findVisible` renvoie une 404 ordinaire si la recette est privée pour ce demandeur. `ARCHIVE` a été retiré.
 - Pourquoi : raison non documentée.
 
 ### SEC-21 — Swagger manuel pour le JWT, cookie refresh automatique
@@ -142,21 +142,22 @@ Les stratégies précédentes restent identifiées comme remplacées, sans trans
 
 ### SEC-22 — Politique de suppression complète du compte hors périmètre
 - Statut : différé
-- Source : 2026-11-04 (discussion du jour) ; commit `5fab064` ; ancien constat F05 dans [l’audit sécurité](../../docs/audit-api-securite-2026-10-21.md#f05--les-suppressions-nont-pas-de-politique-complète)
-- Choix : Conserver le refus d’authentification d’un compte archivé/supprimé. La route DELETE de Personne est retirée (405) pour ce TP ; aucun workflow complet de suppression n’est implémenté.
-- Pourquoi : raison non documentée
+- Source : 2026-11-04 (discussion du jour) ; commits `5fab064`, `1845deb` ; ancien constat F05 dans [l’audit sécurité](../../docs/audit-api-securite-2026-10-21.md#f05--les-suppressions-nont-pas-de-politique-complète)
+- Choix : La route DELETE de Personne est retirée (405) pour ce TP ; aucun workflow complet de suppression n’est implémenté. Le booléen `Personne.archive` a aussi été retiré.
+- Pourquoi : La suppression complète de compte n’est pas nécessaire dans le périmètre du TP.
 
-### SEC-23 — Retrait de son activité après masquage à décider
+### SEC-23 — Retrait d’activité après masquage partiellement permis
 - Statut : à arbitrer
-- Source : doc [docs/audit-api-securite-2026-10-21.md#f08--le-retrait-dun-favori-peut-être-bloqué-par-la-visibilité](../../docs/audit-api-securite-2026-10-21.md#f08--le-retrait-dun-favori-peut-être-bloqué-par-la-visibilité)
-- Choix : L’audit constate que retirer un favori par PATCH peut être bloqué si la recette devient invisible, alors que DELETE reste permis ; lecture/édition de l’ancien avis est également à arbitrer. Ne pas présenter la recommandation comme acceptée.
+- Source : doc [docs/audit-api-securite-2026-10-21.md#f08--le-retrait-dun-favori-peut-être-bloqué-par-la-visibilité](../../docs/audit-api-securite-2026-10-21.md#f08--le-retrait-dun-favori-peut-être-bloqué-par-la-visibilité) ; 2026-11-05 (session) ; commit `2fcafcf`
+- Choix : Retirer son favori après masquage est permis par `FavoriServiceImpl.retirer`. Le comportement des avis/commentaires et l’accès à la recette après masquage restent à arbitrer.
 - Pourquoi : raison non documentée
+- Code : `FavoriServiceImpl.retirer`.
 
 ### SEC-24 — Anti-abus et opérations sensibles non arbitrés
 - Statut : à arbitrer
-- Source : doc [docs/audit-api-securite-2026-10-21.md#f02--les-limites-anti-abus-sont-incomplètes](../../docs/audit-api-securite-2026-10-21.md#f02--les-limites-anti-abus-sont-incomplètes) ; doc [docs/authentification.md#vérifications-et-limites](../../docs/authentification.md#vérifications-et-limites)
-- Choix : Aucune décision d’ajout de quotas, limites de débit/concurrence ou plafonds des tableaux/corps JSON n’apparaît. Vérification de mail, changement/récupération de mot de passe et réauthentification au changement de mail ne sont pas des fonctionnalités annoncées ; les recommandations de l’audit restent à arbitrer.
-- Pourquoi : raison non documentée
+- Source : doc [docs/audit-api-securite-2026-10-21.md#f02--les-limites-anti-abus-sont-incomplètes](../../docs/audit-api-securite-2026-10-21.md#f02--les-limites-anti-abus-sont-incomplètes) ; doc [docs/authentification.md#vérifications-et-limites](../../docs/authentification.md#vérifications-et-limites) ; 2026-11-05 (session) ; commit `2fcafcf`
+- Choix : Pas de rate limiting pour ce TP : le délai de 2 s après échec login a été essayé puis retiré, car les essais parallèles le contournent et il n’est pas utile ici. Les changements de mail et mot de passe répondent 501 ; les listes et pages ont des plafonds (API-21). Les autres mesures anti-abus restent à arbitrer selon l’exposition future.
+- Pourquoi : Le délai de 2 s a été retiré car les essais en parallèle le contournent et qu’il n’est pas utile pour ce TP ; les autres mesures dépendent de l’exposition future.
 
 
 ### SEC-25 — Sérialiser les opérations de refresh par personne
@@ -175,7 +176,7 @@ Les stratégies précédentes restent identifiées comme remplacées, sans trans
 
 ### SEC-27 — Accès aux activités selon recette et auteur
 - Statut : actif
-- Source : 2026-11-04 (discussion du jour) ; commit `a80a39c`
-- Choix : Consultations et avis sont visibles selon l’accès à leur recette ; leur auteur seul peut modifier son avis/sa consultation. Une personne ne peut pas déposer d’avis ou de consultation sur sa propre recette. Les routes DELETE d’avis et de consultation sont absentes.
+- Source : 2026-11-04 (discussion du jour) ; commits `a80a39c`, `1845deb`, `2fcafcf`
+- Choix : Les consultations ne sont visibles que par leur lecteur ; les avis sont visibles selon l’accès à la recette et modifiables/supprimables par leur auteur. Une personne ne peut pas déposer d’avis sur sa propre recette. Les commentaires sont supprimables par leur auteur, jamais modifiables ; l’auteur de recette peut commenter. Les favoris sont séparés (API-20).
 - Pourquoi : raison non documentée.
-- Code : `AvisServiceImpl`, `ConsultationServiceImpl`, repositories d’associations.
+- Code : `AvisServiceImpl`, `CommentaireServiceImpl`, `ConsultationServiceImpl`, repositories d’associations.

@@ -1,150 +1,43 @@
-# DTO par ressource et contrat d’opération
+# DTO, mapping et validation — V2
 
-Chaque ressource possède son dossier sous `dtos/` : `avis`, `consultation`,
-`etape`, `img`, `ingredient`, `personne`, `recette`, `recettetag`, `tag`, `ustensile`.
-Les dix mappers sont dans `api/mappers/` (à côté de `api/dtos/`), rangés comme les autres couches : `recette/`, `associations/`, Personne et Img à la racine, génériques dans `commons/`.
+État relu le 10 novembre 2026. DTO sous `api/dtos/`, mappers sous `api/mappers/`.
 
-Exemple :
+## Contrats indépendants
 
-```text
-dtos/recette/
-    RecetteResumeDto.java       réponse de la liste, sans collections
-    RecetteLectureDto.java      détail et réponses des écritures, collections incluses
-    RecetteEcritureDto.java     corps des POST et PUT
-    RecetteModificationDto.java corps des PATCH
-```
+Chaque ressource expose seulement les contrats utiles : lecture, écriture complète POST/PUT, modification PATCH. Recette distingue résumé et détail complet. Les champs métier restent déclarés explicitement, sans parent métier `CommunDto`.
 
-Les trois contrats sont indépendants et déclarent directement leurs attributs :
-aucun parent `CommunDto`, aucun getter redéfini pour porter une obligation.
-Les déclarations de champs sont répétées volontairement pour rester visibles dans
-l’IDE et permettre à chaque contrat d’évoluer sans imposer ses champs aux autres.
-Les entités restent la source de vérité des contraintes métier de base.
+`DtoBase` porte l'ID et hérite de la version technique. L'ID est en lecture seule JSON ; **la version peut être envoyée en PUT/PATCH** pour détecter un formulaire périmé. Elle n'est pas recopiée dans l'entité par les mappers.
 
-Les trois DTO utilisent `@CopieContraintes(Entite.class)` : contraintes de valeur
-et obligations sont copiées automatiquement, sans transformation, depuis l’entité.
-La lecture ne sert jamais d’entrée aux mappers.
-`ModificationDto` utilise `@GlobalSchema(requiredMode = Schema.RequiredMode.NOT_REQUIRED)` :
-ses propriétés sont omissibles dans le schéma, sans changer les valeurs acceptant null.
-Un `@Schema(requiredMode = REQUIRED ou NOT_REQUIRED)` local garde la priorité.
+Les contraintes métier proviennent des entités via `@CopieContraintes`. Les exceptions explicites restent locales (`Include`, `Exclude`, famille de contrainte redéfinie). Tous les identifiants reçus ou renvoyés (image, recette, personne, éléments) portent `@IdPlausible` (> 0, sinon 400 avant toute requête SQL).
+`@GlobalSchema(requiredMode = NOT_REQUIRED)` rend les champs PATCH omissibles dans OpenAPI, sans changer leur nullabilité métier.
 
-Les exceptions sont locales : une annotation explicite remplace la même famille
-copiée, `@CopieContraintes.Exclude` exclut toute copie sur un membre, et
-`@CopieContraintes.Include(except = {...})` filtre certaines familles. Les IDs des relations
-utilisent `@CopieContraintes.Include(sourceField = "recette", only = {NotNull.class})`
-(avec le champ source approprié) : l'obligation vient de l'entité, `@Positive` reste local.
-L'image d'inscription conserve son exception explicite `except = {NotNull.class}`.
-Le mode de classe `onlyExplicitlyIncluded = true` permet de ne copier que les membres inclus.
-`LectureDto` déclare
-aussi les dates et l’archivage gérés par le serveur.
+## Validation des entrées
 
-`DtoBase` mutualise ID Long et version ; `DtoVersionnage` porte seulement la
-version des trois associations à clé composée. Ces propriétés restent en lecture
-seule JSON. Les associations exposent leurs deux FK, sans ID artificiel.
+- POST/PUT : `@Valid` sur le DTO complet.
+- PATCH : `@Valid` aussi, sur un DTO `DtoModification` (interface `SuiviPresenceChamps`) qui retient les champs présents dans le JSON. Trois pièces lisent cette liste :
+  - `api/jackson/SuiviPresenceChampsJackson` : inscrit chaque champ lu (null compris) ;
+  - `api/config/ValidationConfiguration` (`TraversableResolver`) : seuls les champs présents sont validés ; les autres objets (POST/PUT, éléments de liste, entités) comme avant ;
+  - `api/mappers/commons/ConditionsPatch` (`@Condition`, dans `DtoMapperConfig`) + `IGNORE` sur chaque `patch` : seuls les champs présents sont recopiés ; null envoyé = effacé.
+- Validation avant chargement de la ressource ; règles de service et validation JPA restent distinctes. Adresses d'erreur préparées par Spring, identiques à POST/PUT (`tags[1]`).
+- `TexteNettoye` normalise les textes JSON avant validation. `@TexteBrut` préserve notamment les mots de passe. Les champs inconnus suivent la politique Jackson courante, ils ne deviennent pas des champs éditables.
 
-Les contrôleurs utilisent `@Valid` pour POST/PUT, sans groupes CRUD.
-POST et PUT partagent leur type d’écriture ; PUT efface les facultatifs omis.
-PATCH reçoit le JSON brut et `PatchSupport` valide uniquement ses propriétés
- présentes et désérialisables avant le service. La validation porte sur le payload
- partiel avec cascade `@Valid`, puis filtre les violations selon les propriétés
- présentes ; elle ne revalide jamais l'entité ou le DTO final assemblé.
-Les noms JSON et alias sont rattachés au nom Java de la contrainte ; les champs
-en lecture seule ne sont ni validés ni appliqués. Les inconnus suivent la
-configuration Jackson (actuellement ignorés). Cette présence n'est pas une
-responsabilité du copieur ni de `GlobalSchema`. Les versions restent gérées par le
-serveur : elles ne sont pas encore des jetons de concurrence fournis par le client.
+## Mappers
 
-Recette n'expose plus `dateCreation`/`dateModification` : `datePublication` est la date
-de première publication, en lecture seule dans `RecetteLectureDto` et `RecetteResumeDto`,
-absente des entrées. Le gel du contenu après cette date est un contrôle de service,
-pas une revalidation générale du PATCH. Voir [la politique de publication](api.md#première-publication-contenu-figé-et-suppression).
+MapStruct génère les implémentations à la compilation. Les méthodes d'écriture utilisent une liste blanche (`@BeanMapping(ignoreByDefault=true)` et `@ChampsEditables`). ID, version, auteur et dates techniques ne sont pas remplacés par le client.
 
-`PersonneInscriptionDto` déclare ses propres champs et étend seulement `DtoBase` :
-mot de passe brut en écriture seule, obligatoire ; `imgId` facultatif (sans choix, pas d'image). Les autres contrats Personne ne possèdent pas de mot
-de passe. `PersonneLectureDto` est public et ne contient pas le mail ; le contrat
-privé `PersonneCompteDto` le contient, via `PersonneMapper.toCompteDto`.
-Le hachage n’est jamais exposé.
-`ImgEcritureDto` contrôle aussi la présence du propriétaire d’une image personnelle.
-Le rôle est désormais `RoleImage` (`STANDARD`/`PERSONNELLE`), pas une visibilité
-librement choisie. `publicAccessible`, format et dimensions sont des
-sorties gérées par le serveur, absentes des contrats modifiables. La clé interne
-de fichier n'est pas exposée. Voir [les images](images.md).
+`RecetteMapper.toContenu` transforme les listes reçues en nouveaux enfants. Le service remplace intégralement les listes fournies ; il ne fusionne pas par ID. Le DTO PATCH laisse les listes absentes à null ; le DTO d'écriture les initialise vides. Les contraintes rejettent un null explicitement envoyé.
 
-## MapStruct
+`toResumeDto` n'expose pas les collections ; `toDto` expose le détail. Ce mapping est appelé dans le contrôleur après le service, pas garanti dans sa transaction.
 
-`toDto` et `toModificationDto` copient les champs simples et les IDs des relations.
-Exception explicite pour Recette : `toDto` parcourt les trois collections dans la
-transaction du service ; `toResumeDto` et `toModificationDto` ne les parcourent pas.
-Les DTO imbriqués déclarent ID/texte et ordre pour les étapes, sans `recetteId`.
-La synchronisation des collections appartient à `RecetteContenuUpdater`, pas au
-mapper : conserver les IDs, vérifier l'appartenance, supprimer les absents et
-créer les nouveaux. Le mapping scalaire reste une liste blanche séparée.
-Voir [le contrat des tableaux](api.md#recette-complète-et-tableaux-déléments).
-Les mappings de relations de sortie sont
-mutualisés par `@RelationsSortie` dans chaque mapper concerné.
-`EntityReferenceMapper` lit l'identifiant d'un proxy sans l'initialiser.
-Pour les associations, les deux IDs de sortie proviennent de la clé composée.
+Les références sont assemblées par `JpaEntityReferences` dans la transaction ; une référence inexistante donne 404. Les droits d'utilisation d'une image sont contrôlés par le service. Lire une image et avoir le droit de l'affecter sont deux autorisations différentes.
 
-`toEntity` est un **assemblage initial** :
+## Sorties sensibles
 
-- whitelist explicite des propriétés via `@BeanMapping(ignoreByDefault = true)` ;
-- pas de recopie des ID générés, version, archive, dates ou collections ;
-- PK composée reconstruite avec les deux FK et références correspondantes ;
-- aucun changement d'identité d'une association existante ;
-- pas de hachage inventé : Personne issue du mapper est incomplète pour une
-  insertion avant que `InscriptionService` n’ait établi le hachage BCrypt.
+- `PersonneLectureDto` : profil public sans mail ni mot de passe.
+- `PersonneCompteDto` : mail du compte courant via `auth/me/`.
+- `PersonneInscriptionDto` : mot de passe brut en écriture seule ; hachage assuré par le service.
+- `ImgLectureDto` : métadonnées publiques autorisées, dont `utilisee` ; pas de clé disque. Pas de DTO d'écriture JSON d'image.
+- Aucun champ d'archivage actuel ; gel de recette lié aux avis, pas à `datePublication`.
 
-`EntityDtoMapper<E, W, P, L>` distingue l’entité, l’écriture, la modification
-partielle et la lecture. `toEntity`/`replace` acceptent uniquement l’écriture ;
-`patch` accepte uniquement la modification assemblée, et la lecture n’est pas une entrée.
-Personne possède aussi une surcharge explicite `toEntity(PersonneInscriptionDto, ...)`.
-Une annotation MapStruct locale `@ChampsEditables` mutualise la liste blanche
-des mappings sans imposer d’héritage aux DTO. Les mappings d’identité des
-associations restent réservés à la création ; RecetteTag n’a aucun champ modifiable.
-
-Les mappers sont des beans Spring avec injection par constructeur. Les références
-sont résolues via le paramètre `@Context EntityReferences`. L'implémentation
-`JpaEntityReferences` vérifie chaque ID fourni avec un `select 1` avant
-`EntityManager.getReference` ; appeler depuis une transaction. Une référence absente
-produit une 404 explicite. Ce contrôle ajoute une requête par référence, sans charger
-ses propriétés, et ne vérifie ni les droits ni les suppressions concurrentes.
-Voir [les erreurs de l’API](erreurs-api.md).
-
-`replace` et `patch` utilisent `@MappingTarget` sur l'instance existante et copient
-les nulls éditables (`SET_TO_NULL` en PATCH). Après contrôle préliminaire,
-`updateWith` charge une seule fois l'entité ; `toModificationDto` initialise le
-DTO, puis Jackson `readerForUpdating` applique le JSON. Les valeurs absentes
-restent donc initialisées et les nulls explicites sont conservés.
-Les trois associations conservent toujours leurs PK/références d'identité.
-Leurs composantes fournies sont comparées au chemin avant chargement : null ou
-différence produit une 400. Le contrôleur Consultation refuse `favori:null`,
-non représentable par le booléen primitif de l'entité, sans refuser `false`.
-
-Les mappers n'appellent pas eux-mêmes le Validator : les contrôleurs valident les
-entrées complètes avec `@Valid` et les seules propriétés présentes en PATCH.
-Aucune validation complète finale, cascade ou contrainte de classe n'est ajoutée
-au traitement générique ; les contrôles avancés restent aux contrôleurs.
-Les services appliquent séparément les autorisations de `ResourcePermissions`
-dans la transaction, avant et après mutation : ce n'est pas une seconde validation
-Bean Validation de l'état final. Les listes de consultations et d'images sont
-filtrées en requête, avant pagination, pour ne pas exposer de totaux privés.
-Les routes PUT/PATCH/DELETE globales de Tag sont supprimées : un nom exact est
-créé ou réutilisé, et l'auteur modifie les liens de sa recette.
-Voir [les routes et limites](api.md).
-
-## Vérification
-
-Tests hors base : génération effective des dix mappers, mappings scalaires,
-proxies Hibernate détachés non initialisés pour les relations, deux composantes
-des trois associations, dates rejetées en entrée JSON mais présentes en sortie,
-absence de hachage, validation réelle des annotations générées et schéma Swagger.
-Pas de test d'insertion/flush ni de requêtes réelles sur PostgreSQL.
-Les tests couvrent les dix contrats complets et partiels, ainsi que les schémas
-OpenAPI distincts sans stratégie `ALWAYS` ni schéma PATCH fabriqué globalement.
-Ils contrôlent aussi que chaque contrat déclare ses propres champs et n’hérite
-que de la base technique, ainsi que la conservation des absents et la recopie
-des nulls explicites autorisés en PATCH, comme des nulls facultatifs en PUT.
-
-Sources générées consultables après build sous `target/generated-sources/annotations`.
-Ne pas modifier ces fichiers : modifier les interfaces de mapper.
-
-Copie, redéfinitions et rapport : [copie des attributs](copie-contraintes.md).
+Sources générées : `target/generated-sources/annotations`, jamais à modifier directement.
+Voir [contrat API](api.md), [copieur](copie-contraintes.md) et [tests](tests.md).

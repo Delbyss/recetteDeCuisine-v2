@@ -43,8 +43,8 @@ Le premier avis fixe le contenu de recette ; l’état reste modifiable. Voir PU
 ### PUB-07 — DELETE physique avant publication, archivage ensuite
 - Statut : remplacé par PUB-13
 - Source : 2026-10-22–23 (session [11-2026-10-22.md, l. 927](/home/h-delaplace/.local/state/cerveau-recette/sessions/11-2026-10-22.md#L927)) ; non commité ; doc [docs/api.md#première-publication-contenu-figé-et-suppression](../../docs/api.md#première-publication-contenu-figé-et-suppression)
-- Choix : Jamais publiée : supprimer recette et dépendances propres, dont liens tags/avis/consultations, sans supprimer comptes/tags globaux/images. Déjà publiée : archiver en conservant contenu et activités ; réponse DELETE 204. Restauration de l’état possible, date inchangée. Contradiction documentaire : repositories-services décrit encore une suppression physique générique et la section soft delete du modèle laisse des effets ouverts ; ce contrat recette du 23/10 les remplace.
-- Pourquoi : L’utilisateur choisit le critère « déjà mise en public », plus simple qu’une condition sur les vues ; le favori ne donne pas d’accès permanent après retrait.
+- Choix : Jamais publiée : supprimer recette et dépendances propres, dont liens tags/avis/consultations, sans supprimer comptes/tags globaux/images. Déjà publiée : archiver en conservant contenu et activités ; réponse DELETE 204. Cette décision a été remplacée le 05/11 : `ARCHIVE` a été retiré et la recette peut être supprimée ou passée en privé même si elle a des avis.
+- Pourquoi : L’utilisateur choisit le critère « déjà mise en public », plus simple qu’une condition sur les vues ; le favori ne donne pas d’accès permanent après retrait. Raison historique de l’archivage, ensuite retiré.
 - Écarté : Archiver seulement après une vue d’un autre compte ou maintenir l’accès aux personnes ayant un favori — options abandonnées au profit du critère publication.
 
 ### PUB-08 — Photo publiée protégée aussi sur l’API image
@@ -60,12 +60,12 @@ Le premier avis fixe le contenu de recette ; l’état reste modifiable. Voir PU
 - Pourquoi : L’utilisateur demande services et messages adaptés ; empêcher le contournement par une route individuelle. Les callbacks de dates ne portent pas ces règles métier.
 - Code : `RecettePublication` (`service`), `AbstractRecipeElementService` (`service.commons`).
 
-### PUB-10 — Précondition client contre les anciens formulaires à décider
-- Statut : à arbitrer
+### PUB-10 — Précondition client contre les anciens formulaires
+- Statut : remplacé par API-19
 - Source : doc [docs/dto-mappers.md](../../docs/dto-mappers.md) ; doc [docs/audit-api-securite-2026-10-21.md#f01--un-ancien-formulaire-peut-effacer-des-modifications-récentes](../../docs/audit-api-securite-2026-10-21.md#f01--un-ancien-formulaire-peut-effacer-des-modifications-récentes)
 - Choix : La version JPA reste serveur et en lecture seule ; aucun ETag/If-Match ni version attendue client n’est adopté. Les brouillons restent exposés à un formulaire ancien qui remplace une collection plus récente.
 - Pourquoi : raison non documentée
-- Revenir dessus si : Arbitrer F01 : la recommandation de version d’agrégat/412 n’est pas une décision utilisateur.
+- Revenir dessus si : La recommandation d’un ETag/version d’agrégat/412 n’est pas une décision utilisateur.
 
 ### PUB-11 — Verrou pessimiste parent commun aux écritures
 - Statut : à arbitrer
@@ -76,16 +76,24 @@ Le premier avis fixe le contenu de recette ; l’état reste modifiable. Voir PU
 
 ### PUB-13 — Contenu figé dès le premier avis
 - Statut : actif
-- Source : 2026-11-04 (discussion du jour, gel) ; commit `a80a39c`
-- Choix : Geler le contenu de recette et ses éléments dès le premier avis ; seul l’état reste modifiable. Les recettes commentées peuvent être supprimées physiquement.
-- Pourquoi : raison non documentée ; le choix du premier avis remplace le déclencheur « première publication ».
+- Source : 2026-11-04 (discussion du jour, gel) ; commit `a80a39c` ; 2026-11-05 (session, dégel/suppression) ; commit `1845deb`
+- Choix : Geler le contenu de recette et ses éléments tant qu’il existe un avis ; seul l’état reste modifiable. Supprimer le dernier avis déverrouille le contenu. Les recettes notées peuvent être supprimées physiquement ou passées en privé.
+- Pourquoi : Empêcher la triche par modification du contenu tout en permettant le retrait d’un avis et le retrait de la recette.
 - Écarté : gel à la première publication — remplacé par le premier avis.
 - Code : `RecetteServiceImpl`, `AbstractService`.
 
 ### PUB-12 — Version technique distincte d’une révision métier
 - Statut : actif
 - Source : 2026-10-23 (session [11-2026-10-22.md, l. 1300](/home/h-delaplace/.local/state/cerveau-recette/sessions/11-2026-10-22.md#L1300)) ; non commité ; doc [docs/erreurs-api.md#références-reçues-et-pannes-techniques](../../docs/erreurs-api.md#références-reçues-et-pannes-techniques)
-- Choix : Conserver Version JPA pour la concurrence serveur, sans la transformer en date, révision de contenu visible ou jeton client modifiable. Les conflits connus de version/verrou doivent donner 409, pas une mise à jour silencieuse.
+- Choix : Conserver Version JPA comme concurrence technique, distincte d’une date ou révision métier. La valeur renvoyée au client peut être comparée à PUT/PATCH ; elle n’est jamais mappée comme champ modifiable. Un conflit connu donne 409.
 - Pourquoi : La version sert au contrôle technique ; le choix historique d’un gel après publication visait à éviter qu’un avis/favori suive un contenu transformé. Le gel actuel se déclenche au premier avis (PUB-13).
 - Revenir dessus si : La règle des 409 est validée mais le lot F06 reste à vérifier malgré les contrats annonçant sa clôture (ERR-07).
+
+### PUB-14 — Version du parent après remplacement de collections
+- Statut : actif
+- Source : 2026-11-05 (session) ; second audit non commité
+- Choix : Les remplacements de collections incrémentent explicitement la version via `OPTIMISTIC_FORCE_INCREMENT`, y compris pour les collections `mappedBy`, afin qu’une version envoyée ensuite par le client puisse détecter une écriture périmée (API-19).
+- Pourquoi : Le changement d’une collection inverse ne garantissait pas à lui seul l’incrément de version du parent.
+- Code : `RecetteServiceImpl.remplacer`.
+- Revenir dessus si : Décider le cas PUT avec contenu figé même si les listes sont identiques ; vérifier encore la concurrence recette V2 sur PostgreSQL.
 

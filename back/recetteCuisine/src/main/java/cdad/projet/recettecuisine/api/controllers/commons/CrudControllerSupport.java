@@ -96,7 +96,7 @@ public abstract class CrudControllerSupport<E extends BasePersistable<?>, PK, W 
         return ResponseEntity.ok(mapper.toDto(service.updateWith(id, replaceChanges(request))));
     }
 
-    /** PATCH : request déjà validé par @Valid, seulement sur les champs envoyés (voir SuiviChamps). */
+    /** PATCH : request déjà validé par @Valid, seulement sur les champs envoyés (voir SuiviPresenceChamps). */
     protected ResponseEntity<L> modify(PK id, P request) {
         return ResponseEntity.ok(mapper.toDto(service.updateWith(id, patchChanges(request))));
     }
