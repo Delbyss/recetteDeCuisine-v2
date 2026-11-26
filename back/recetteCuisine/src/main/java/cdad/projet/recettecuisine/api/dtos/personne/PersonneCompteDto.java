@@ -4,6 +4,7 @@ import cdad.projet.recettecuisine.api.dtos.commons.IdPlausible;
 import cdad.projet.recettecuisine.api.dtos.commons.DtoBase;
 import cdad.projet.recettecuisine.persistance.entities.Personne;
 import cdad.projet.recettecuisine.utils.copiecontraintes.CopieContraintes;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
@@ -18,12 +19,17 @@ public class PersonneCompteDto extends DtoBase {
     @IdPlausible
     @CopieContraintes.Include(sourceField = "img", only = {NotNull.class})
     private Long imgId;
+
+    /** Fichier de l'image de profil (clé aléatoire), null sans image : le front l'affiche par /images/fichiers/{clé}, sans connexion. */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @CopieContraintes.Exclude
+    private String imgFichier;
 }
 
 /*
 ================ RAPPORT DE COPIE ================
 Source : cdad.projet.recettecuisine.persistance.entities.Personne
-Compilation : 05/11/2026 13:40:14
+Compilation : 26/11/2026 11:16:12
 
 --- ATTRIBUTS SOURCE NON PRIS EN COMPTE PAR LA COPIE ---
     String motDePasse
@@ -33,6 +39,6 @@ Compilation : 05/11/2026 13:40:14
     List<Consultation> consultations
 
 --- NOUVEAUX ATTRIBUTS DTO SANS CORRESPONDANCE SOURCE ---
-    (aucun)
+    String imgFichier
 ============== FIN DU RAPPORT ===================
 */

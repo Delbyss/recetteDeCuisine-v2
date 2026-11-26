@@ -30,9 +30,11 @@ import java.util.List;
 @Mapper(config = DtoMapperConfig.class)
 public interface RecetteMapper extends EntityDtoMapper<Recette, RecetteEcritureDto, RecetteModificationDto, RecetteLectureDto> {
     @RelationsSortie
+    @Mapping(target = "favori", ignore = true) // dépend de la personne connectée : rempli par le contrôleur
     RecetteLectureDto toDto(Recette entity);
 
     @RelationsSortie
+    @Mapping(target = "favori", ignore = true) // dépend de la personne connectée : rempli par le contrôleur
     RecetteResumeDto toResumeDto(Recette entity);
 
     @BeanMapping(ignoreByDefault = true)
@@ -58,6 +60,11 @@ public interface RecetteMapper extends EntityDtoMapper<Recette, RecetteEcritureD
     @Mapping(target = "nom", source = "tag.nom")
     @Mapping(target = "nombreRecettesPubliques", source = "tag.nombreRecettesPubliques")
     TagLectureDto toTagDto(RecetteTag lien);
+
+    /** Le nom du tag lié (liste de recettes : les noms suffisent). */
+    default String toNomTag(RecetteTag lien) {
+        return lien.getTag().getNom();
+    }
 
     /** Listes envoyées → nouveaux éléments (id envoyé ignoré : la liste remplace l'ancienne) ; null reste null. */
     default RecetteService.Contenu toContenu(RecetteContenuDto dto) {
@@ -106,7 +113,9 @@ public interface RecetteMapper extends EntityDtoMapper<Recette, RecetteEcritureD
     @Mapping(target = "auteurId", source = "auteur", qualifiedByName = "identifier")
     @Mapping(target = "auteurPseudo", source = "auteur.pseudo")
     @Mapping(target = "auteurImgId", source = "auteur.img", qualifiedByName = "identifier")
+    @Mapping(target = "auteurImgFichier", source = "auteur.img.cleFichier")
     @Mapping(target = "imgId", source = "img", qualifiedByName = "identifier")
+    @Mapping(target = "imgFichier", source = "img.cleFichier")
     @interface RelationsSortie {}
 
     /** Liste blanche partagée, définie une seule fois pour cette ressource. */

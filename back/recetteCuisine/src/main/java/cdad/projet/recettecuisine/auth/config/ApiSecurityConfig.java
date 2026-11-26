@@ -40,7 +40,8 @@ public class ApiSecurityConfig {
     public Clock authClock() { return Clock.systemUTC(); }
 
     @Bean
-    public SecurityFilterChain apiChain(HttpSecurity http, AccessTokenService accessTokens, PersonneUserDetailsService users) throws Exception {
+    public SecurityFilterChain apiChain(HttpSecurity http, AccessTokenService accessTokens, PersonneUserDetailsService users,
+            AuthProperties properties) throws Exception {
         return http.csrf(config -> config.disable()) // Bearer explicite ; routes à cookie protégées par AuthOriginFilter.
                 .sessionManagement(config -> config.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .requestCache(config -> config.disable())
@@ -53,7 +54,7 @@ public class ApiSecurityConfig {
                         .anyRequest().authenticated())
                 .logout(config -> config.disable())
                 // Instances internes à cette chaîne : pas d'enregistrement servlet en doublon par Boot.
-                .addFilterBefore(new AuthOriginFilter(), UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(new AuthOriginFilter(properties.allowedOrigins()), UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(new AccessTokenFilter(accessTokens, users), UsernamePasswordAuthenticationFilter.class)
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint(SecurityErrorHandlers.unauthenticated())

@@ -8,6 +8,7 @@ import jakarta.persistence.*;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.Formula;
 import java.time.Instant;
 import lombok.AccessLevel;
@@ -17,6 +18,8 @@ import lombok.Setter;
 import lombok.ToString;
 
 /** Rôle et fichier gérés séparément de l'accès public, dérivé des références actives. */
+// Images d'une liste (recettes, auteurs) chargées ensemble quand on lit leur clé de fichier : pas une requête par image
+@BatchSize(size = 100)
 @Entity
 @Table(name = "images", indexes = @Index(name = "ix_images_proprietaire", columnList = "proprietaire_id"))
 @Getter

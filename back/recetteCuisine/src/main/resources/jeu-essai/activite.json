@@ -1,0 +1,36 @@
+{
+  "personnes": [
+    "Adrien", "Amandine", "Antoine", "Bastien", "Bérénice", "Chloé", "Clément", "Damien", "Élise", "Emma",
+    "Fatou", "Gabriel", "Jade", "Jules", "Karim", "Laura", "Lucas", "Manon", "Mathis", "Nadia",
+    "Noah", "Océane", "Paul", "Rayan", "Romane", "Samuel", "Sarah", "Thomas", "Valentin", "Yasmine"
+  ],
+  "commentaires": [
+    "Testée hier soir, toute la famille a adoré !",
+    "Merci pour la recette, elle est très claire.",
+    "On peut la préparer la veille ?",
+    "J'ai mis un peu moins de sucre, c'était parfait.",
+    "Ça se congèle bien ?",
+    "Recette validée, je la refais ce week-end.",
+    "Les enfants en redemandent.",
+    "Super simple à faire, même pour un débutant.",
+    "J'ai ajouté une pincée de piment, excellent.",
+    "Combien de temps ça se garde au frigo ?",
+    "Parfait pour un repas entre amis.",
+    "La cuisson m'a pris un peu plus longtemps chez moi.",
+    "Une vraie réussite, merci !",
+    "Je l'ai faite avec les légumes du marché, un régal.",
+    "Est-ce qu'on peut remplacer le beurre par de l'huile d'olive ?",
+    "Mon conjoint a demandé la recette tout de suite.",
+    "Bonne base, j'ai doublé les quantités pour huit.",
+    "Les étapes sont bien expliquées, rien à redire.",
+    "Un peu long à préparer mais ça vaut le coup.",
+    "Je la mets dans mes favoris, c'est sûr."
+  ],
+  "avis": {
+    "5": ["Délicieux, rien à changer.", "Ma nouvelle recette préférée.", "Parfait du début à la fin."],
+    "4": ["Très bon, je referai.", "Bonne recette, un peu trop salée à mon goût.", "Réussi du premier coup."],
+    "3": ["Correct, sans plus.", "Bon mais un peu fade.", "Il manque un petit quelque chose."],
+    "2": ["Pas convaincu, trop long pour le résultat.", "Les quantités ne m'ont pas paru justes."],
+    "1": ["Raté chez moi, je ne sais pas pourquoi."]
+  }
+}

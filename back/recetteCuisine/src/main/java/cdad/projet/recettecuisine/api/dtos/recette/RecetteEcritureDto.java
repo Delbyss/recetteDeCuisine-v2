@@ -58,7 +58,7 @@ public class RecetteEcritureDto extends DtoBase implements RecetteContenuDto {
 /*
 ================ RAPPORT DE COPIE ================
 Source : cdad.projet.recettecuisine.persistance.entities.recette.Recette
-Compilation : 05/11/2026 14:16:11
+Compilation : 24/11/2026 16:38:34
 
 --- ATTRIBUTS SOURCE NON PRIS EN COMPTE PAR LA COPIE ---
     Personne auteur
@@ -66,6 +66,7 @@ Compilation : 05/11/2026 14:16:11
     long nombreVues
     long nombreAvis
     Double noteMoyenne
+    double popularite
     List<Avis> avis
     List<Consultation> consultations
     List<Commentaire> commentaires

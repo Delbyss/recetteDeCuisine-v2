@@ -58,7 +58,7 @@ public class RecetteModificationDto extends DtoModification implements RecetteCo
 /*
 ================ RAPPORT DE COPIE ================
 Source : cdad.projet.recettecuisine.persistance.entities.recette.Recette
-Compilation : 10/11/2026 17:02:02
+Compilation : 24/11/2026 16:38:34
 
 --- ATTRIBUTS SOURCE NON PRIS EN COMPTE PAR LA COPIE ---
     Long id
@@ -67,6 +67,7 @@ Compilation : 10/11/2026 17:02:02
     long nombreVues
     long nombreAvis
     Double noteMoyenne
+    double popularite
     List<Avis> avis
     List<Consultation> consultations
     List<Commentaire> commentaires

@@ -10,5 +10,6 @@ import org.mapstruct.Mapping;
 @Mapper(config = DtoMapperConfig.class)
 public interface ImgMapper {
     @Mapping(target = "proprietaireId", source = "proprietaire", qualifiedByName = "identifier")
+    @Mapping(target = "fichier", source = "cleFichier")
     ImgLectureDto toDto(Img entity);
 }

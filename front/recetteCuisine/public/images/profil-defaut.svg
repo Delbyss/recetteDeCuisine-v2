@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Image de profil par défaut : silhouette neutre, utilisée quand le compte n'a pas d'image. -->
+  <rect width="64" height="64" fill="#e5e7eb"/>
+  <circle cx="32" cy="24" r="12" fill="#9ca3af"/>
+  <path d="M10 60c2-12 11-19 22-19s20 7 22 19z" fill="#9ca3af"/>
+</svg>

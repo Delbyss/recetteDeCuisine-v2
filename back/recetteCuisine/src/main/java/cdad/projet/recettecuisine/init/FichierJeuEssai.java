@@ -10,6 +10,11 @@ import org.springframework.web.multipart.MultipartFile;
 /** Image du jeu d'essai (src/main/resources/jeu-essai/) présentée comme un fichier envoyé : même contrôle que l'API. */
 record FichierJeuEssai(String nom, byte[] octets) implements MultipartFile {
 
+    /** Vrai si ce fichier est dans le dossier du jeu d'essai (photo facultative d'une recette). */
+    static boolean existe(String nom) {
+        return new ClassPathResource("jeu-essai/" + nom).exists();
+    }
+
     static FichierJeuEssai lire(String nom) {
         try {
             return new FichierJeuEssai(nom, new ClassPathResource("jeu-essai/" + nom).getContentAsByteArray());

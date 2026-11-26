@@ -31,7 +31,9 @@ public class FavoriController {
     @GetMapping("favoris/")
     public ResponseEntity<PagedModel<RecetteResumeDto>> mesFavoris(@ParameterObject Pageable pageable) {
         var tri = CrudControllerSupport.triSurDto(pageable, RecetteResumeDto.class, Recette.class);
-        return ResponseEntity.ok(new PagedModel<>(favoris.mesFavoris(tri).map(recetteMapper::toResumeDto)));
+        var page = favoris.mesFavoris(tri).map(recetteMapper::toResumeDto);
+        page.forEach(recette -> recette.setFavori(true)); // ma liste de favoris : toutes le sont
+        return ResponseEntity.ok(new PagedModel<>(page));
     }
 
     @GetMapping("recettes/{recetteId}/favori/")

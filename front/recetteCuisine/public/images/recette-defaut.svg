@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">
+  <!-- Image de recette par défaut : assiette, fourchette et couteau sur fond gris, quand la recette n'a pas d'image. -->
+  <!-- Composition symétrique autour du centre (200, 150) : fourchette en x = 95, couteau en x = 305. -->
+  <rect width="400" height="300" fill="#f3f4f6"/>
+
+  <!-- assiette -->
+  <circle cx="200" cy="150" r="78" fill="#ffffff" stroke="#d1d5db" stroke-width="4"/>
+  <circle cx="200" cy="150" r="54" fill="none" stroke="#e5e7eb" stroke-width="3"/>
+
+  <!-- fourchette : dents, base arrondie, manche -->
+  <g fill="#9ca3af">
+    <rect x="85" y="90" width="4" height="36" rx="2"/>
+    <rect x="93" y="90" width="4" height="36" rx="2"/>
+    <rect x="101" y="90" width="4" height="36" rx="2"/>
+    <path d="M84 122h22v4c0 7-5 12-11 12s-11-5-11-12z"/>
+    <rect x="91" y="134" width="8" height="78" rx="4"/>
+  </g>
+
+  <!-- couteau : lame (bord droit plat, dos arrondi), puis manche de même largeur -->
+  <g fill="#9ca3af">
+    <path d="M299 150V96c0-4 2-6 4-6c6 0 8 14 8 30v30z"/>
+    <rect x="299" y="148" width="12" height="64" rx="5"/>
+  </g>
+</svg>

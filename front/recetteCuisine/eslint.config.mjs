@@ -4,6 +4,8 @@ import betterTailwindcss from 'eslint-plugin-better-tailwindcss'
 import { getDefaultAttributes } from 'eslint-plugin-better-tailwindcss/api/defaults'
 
 export default withNuxt(
+  // Types générés par openapi-typescript : réécrits à chaque génération, pas de style à imposer.
+  { ignores: ['app/client-api/types/**'] },
   betterTailwindcss.configs['correctness-error'],
   {
     settings: {

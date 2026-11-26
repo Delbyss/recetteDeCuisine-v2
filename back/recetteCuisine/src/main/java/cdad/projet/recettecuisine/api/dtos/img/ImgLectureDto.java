@@ -33,18 +33,23 @@ public class ImgLectureDto extends DtoBase {
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     @CopieContraintes.Exclude
     private Instant dateCreation;
+
+    /** Clé aléatoire du fichier : le front l'affiche par /images/fichiers/{clé}, sans connexion. */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @CopieContraintes.Exclude
+    private String fichier;
 }
 
 /*
 ================ RAPPORT DE COPIE ================
 Source : cdad.projet.recettecuisine.persistance.entities.Img
-Compilation : 03/11/2026 14:45:52
+Compilation : 26/11/2026 11:16:12
 
 --- ATTRIBUTS SOURCE NON PRIS EN COMPTE PAR LA COPIE ---
     String cleFichier
     boolean proprietaireCoherent
 
 --- NOUVEAUX ATTRIBUTS DTO SANS CORRESPONDANCE SOURCE ---
-    (aucun)
+    String fichier
 ============== FIN DU RAPPORT ===================
 */

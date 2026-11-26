@@ -15,6 +15,7 @@ public interface CommentaireMapper {
     @Mapping(target = "auteurId", source = "auteur", qualifiedByName = "identifier")
     @Mapping(target = "auteurPseudo", source = "auteur.pseudo")
     @Mapping(target = "auteurImgId", source = "auteur.img", qualifiedByName = "identifier")
+    @Mapping(target = "auteurImgFichier", source = "auteur.img.cleFichier")
     CommentaireLectureDto toDto(Commentaire entity);
 
     /** Seulement le texte : CommentaireService.publier fixe l'auteur (moi) et la recette (chemin). */

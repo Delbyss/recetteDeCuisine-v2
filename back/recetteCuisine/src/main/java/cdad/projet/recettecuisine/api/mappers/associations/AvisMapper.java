@@ -20,6 +20,7 @@ public interface AvisMapper extends EntityDtoMapper<Avis, AvisEcritureDto, AvisM
     @RelationsSortie
     @Mapping(target = "auteurPseudo", source = "personne.pseudo")
     @Mapping(target = "auteurImgId", source = "personne.img", qualifiedByName = "identifier")
+    @Mapping(target = "auteurImgFichier", source = "personne.img.cleFichier")
     AvisLectureDto toDto(Avis entity);
 
     /** Seulement la note et son texte : AvisService.donner fixe l'auteur (moi) et la recette (chemin). */

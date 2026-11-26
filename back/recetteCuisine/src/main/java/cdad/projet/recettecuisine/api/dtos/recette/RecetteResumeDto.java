@@ -8,6 +8,7 @@ import cdad.projet.recettecuisine.utils.copiecontraintes.CopieContraintes;
 import jakarta.validation.constraints.NotNull;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.Instant;
+import java.util.List;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -34,6 +35,10 @@ public class RecetteResumeDto extends DtoBase {
     /** Moyenne des étoiles (une décimale), null sans avis. */
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private Double noteMoyenne;
+
+    /** Popularité (vues, commentaires, avis pondérés par leur note) : tri ?sort=popularite,desc. */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private double popularite;
     private Integer portions;
     @CopieContraintes.Include(sourceField = "auteur", only = {NotNull.class})
     private Long auteurId;
@@ -46,14 +51,34 @@ public class RecetteResumeDto extends DtoBase {
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     @CopieContraintes.Exclude
     private Long auteurImgId;
+
+    /** Fichier de l'image de l'auteur (clé aléatoire), null sans image : le front l'affiche par /images/fichiers/{clé}, sans connexion. */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @CopieContraintes.Exclude
+    private String auteurImgFichier;
     @CopieContraintes.Include(sourceField = "img", only = {NotNull.class})
     private Long imgId;
+
+    /** Fichier de l'image de la recette (clé aléatoire), null sans image : le front l'affiche par /images/fichiers/{clé}, sans connexion. */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @CopieContraintes.Exclude
+    private String imgFichier;
+
+    /** Noms des tags (« Four », « Léger »…), pour les afficher sur la carte. */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @CopieContraintes.Exclude
+    private List<String> tags;
+
+    /** Dans mes favoris (cœur rouge) ; false si personne n'est connecté. Rempli par le contrôleur, pas le mapper. */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @CopieContraintes.Exclude
+    private boolean favori;
 }
 
 /*
 ================ RAPPORT DE COPIE ================
 Source : cdad.projet.recettecuisine.persistance.entities.recette.Recette
-Compilation : 05/11/2026 14:29:57
+Compilation : 26/11/2026 11:16:12
 
 --- ATTRIBUTS SOURCE NON PRIS EN COMPTE PAR LA COPIE ---
     Integer preparationMinutes
@@ -63,7 +88,6 @@ Compilation : 05/11/2026 14:29:57
     List<Ingredient> ingredients
     List<Etape> etapes
     List<Ustensile> ustensiles
-    List<RecetteTag> tags
     List<Avis> avis
     List<Consultation> consultations
     List<Commentaire> commentaires
@@ -72,5 +96,8 @@ Compilation : 05/11/2026 14:29:57
 --- NOUVEAUX ATTRIBUTS DTO SANS CORRESPONDANCE SOURCE ---
     String auteurPseudo
     Long auteurImgId
+    String auteurImgFichier
+    String imgFichier
+    boolean favori
 ============== FIN DU RAPPORT ===================
 */

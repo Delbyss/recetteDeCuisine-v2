@@ -47,6 +47,7 @@ public interface PersonneMapper extends EntityDtoMapper<Personne, PersonneEcritu
     @Target(ElementType.METHOD)
     @Retention(RetentionPolicy.CLASS)
     @Mapping(target = "imgId", source = "img", qualifiedByName = "identifier")
+    @Mapping(target = "imgFichier", source = "img.cleFichier")
     @interface RelationsSortie {}
 
     /** Liste blanche partagée, définie une seule fois pour cette ressource. */

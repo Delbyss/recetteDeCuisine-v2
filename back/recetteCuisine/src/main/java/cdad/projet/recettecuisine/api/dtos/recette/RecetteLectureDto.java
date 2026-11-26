@@ -50,9 +50,19 @@ public class RecetteLectureDto extends DtoBase {
     @CopieContraintes.Exclude
     private Long auteurImgId;
 
+    /** Fichier de l'image de l'auteur (clé aléatoire), null sans image : le front l'affiche par /images/fichiers/{clé}, sans connexion. */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @CopieContraintes.Exclude
+    private String auteurImgFichier;
+
     @IdPlausible
     @CopieContraintes.Include(sourceField = "img", only = {NotNull.class})
     private Long imgId;
+
+    /** Fichier de l'image de la recette (clé aléatoire), null sans image : le front l'affiche par /images/fichiers/{clé}, sans connexion. */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @CopieContraintes.Exclude
+    private String imgFichier;
 
     private List<IngredientRecetteDto> ingredients;
 
@@ -78,14 +88,19 @@ public class RecetteLectureDto extends DtoBase {
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private Double noteMoyenne;
 
+    /** Dans mes favoris ; false si personne n'est connecté. Rempli par le contrôleur, pas le mapper. */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @CopieContraintes.Exclude
+    private boolean favori;
 }
 
 /*
 ================ RAPPORT DE COPIE ================
 Source : cdad.projet.recettecuisine.persistance.entities.recette.Recette
-Compilation : 05/11/2026 14:29:57
+Compilation : 26/11/2026 11:16:12
 
 --- ATTRIBUTS SOURCE NON PRIS EN COMPTE PAR LA COPIE ---
+    double popularite
     List<Avis> avis
     List<Consultation> consultations
     List<Commentaire> commentaires
@@ -94,5 +109,8 @@ Compilation : 05/11/2026 14:29:57
 --- NOUVEAUX ATTRIBUTS DTO SANS CORRESPONDANCE SOURCE ---
     String auteurPseudo
     Long auteurImgId
+    String auteurImgFichier
+    String imgFichier
+    boolean favori
 ============== FIN DU RAPPORT ===================
 */

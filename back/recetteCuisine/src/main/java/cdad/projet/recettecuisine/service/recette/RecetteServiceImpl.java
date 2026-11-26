@@ -17,8 +17,12 @@ import cdad.projet.recettecuisine.service.commons.exceptions.ConflictException;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -36,6 +40,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class RecetteServiceImpl extends AbstractService<Recette, Long, RecetteRepository> implements RecetteService {
     private static final String CONTENU_FIGE = "Cette recette a déjà reçu un avis : son contenu ne peut plus être modifié.";
+    // Fuseau des filtres de date : un jour saisi (« 2000-01-01 ») est un jour en France.
+    private static final ZoneId FUSEAU_FILTRES = ZoneId.of("Europe/Paris");
 
     private final AvisRepository avis;
     private final RecetteTagRepository recetteTags;
@@ -138,8 +144,29 @@ public class RecetteServiceImpl extends AbstractService<Recette, Long, RecetteRe
 
     @Override
     @Transactional(readOnly = true)
-    public Page<Recette> rechercher(Long auteurId, String tag, Pageable pageable) {
-        return repository.rechercher(auteurId, TagService.normaliser(tag), currentPersonne.optionalId(), pageable);
+    public Page<Recette> rechercher(Filtres filtres, Pageable pageable) {
+        var lendemainMax = filtres.dateMax() == null ? null : filtres.dateMax().plusDays(1); // dateMax incluse
+        var tags = nomsTags(filtres.tags());
+        return repository.rechercher(filtres.auteurId(), tags, tags.size(), filtres.etat(),
+                motifRecherche(filtres.recherche()), filtres.categorie(), debutJour(filtres.dateMin()),
+                debutJour(lendemainMax), filtres.mesFavoris(), currentPersonne.optionalId(), pageable);
+    }
+
+    /** Noms de tags cherchés → forme enregistrée, sans vide ni doublon (« four », « Four » : un seul). */
+    private static List<String> nomsTags(List<String> noms) {
+        if (noms == null) return List.of();
+        return noms.stream().map(TagService::normaliser).filter(nom -> nom != null && !nom.isEmpty()).distinct().toList();
+    }
+
+    /** Texte cherché → motif LIKE « contient », casse ignorée ; null si rien à chercher. */
+    private static String motifRecherche(String recherche) {
+        if (recherche == null || recherche.isBlank()) return null;
+        return "%" + recherche.strip().toLowerCase(Locale.ROOT) + "%";
+    }
+
+    /** Début du jour, heure de France (les dates des filtres sont des jours du calendrier) ; null si pas de date. */
+    private static Instant debutJour(LocalDate jour) {
+        return jour == null ? null : jour.atStartOfDay(FUSEAU_FILTRES).toInstant();
     }
 
     @Override
@@ -161,7 +188,9 @@ public class RecetteServiceImpl extends AbstractService<Recette, Long, RecetteRe
     protected Optional<Recette> findVisible(Long id, Long moi) { return repository.findVisible(id, moi); }
 
     @Override
-    protected Page<Recette> findAllVisible(Long moi, Pageable pageable) { return repository.rechercher(null, null, moi, pageable); }
+    protected Page<Recette> findAllVisible(Long moi, Pageable pageable) {
+        return repository.rechercher(null, List.of(), 0, null, null, null, null, null, false, moi, pageable);
+    }
 
     @Override
     protected Long proprietaire(Recette recette) { return recette.getAuteur().getId(); }

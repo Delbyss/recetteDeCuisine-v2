@@ -4,62 +4,93 @@
 @theme static {
   --font-sans: 'Public Sans', sans-serif;
 
-  --color-creme: #FAF6EF;          /* Fond de page */
-  --color-ivoire: #FFFCF8;         /* Cartes et menus */
-  --color-cacao: #3B241A;          /* Titres et texte */
-  --color-noisette: #756359;       /* Texte secondaire */
-  --color-sable: #DFD2C5;          /* Bordures et séparateurs */
+  --color-creme: #FAF6EF;
+  /* Fond de page */
+  --color-ivoire: #FFFCF8;
+  /* Cartes et menus */
+  --color-cacao: #3B241A;
+  /* Titres et texte */
+  --color-noisette: #756359;
+  /* Texte secondaire */
+  --color-sable: #DFD2C5;
+  /* Bordures et séparateurs */
 
-  --color-terracotta: #AE4325;     /* Bouton principal et icônes */
-  --color-brique: #90351E;         /* Survol du bouton principal */
-  --color-peche: #F8DACE;          /* Fond du bouton « Créer une recette » */
-  --color-rose-poudre: #F8E4DF;    /* Fond de l’icône « Mes favoris » */
-  --color-sauge: #E6EBDC;          /* Fond de l’icône « Mes créations » */
-  --color-olive: #505C38;          /* Icône sur fond sauge */
+  --color-terracotta: #AE4325;
+  /* Bouton principal et icônes */
+  --color-brique: #90351E;
+  /* Survol du bouton principal */
+  --color-peche: #F8DACE;
+  /* Fond du bouton « Créer une recette » */
+  --color-rose-poudre: #F8E4DF;
+  /* Fond de l’icône « Mes favoris » */
+  --color-sauge: #E6EBDC;
+  /* Fond de l’icône « Mes créations » */
+  --color-olive: #505C38;
+  /* Icône sur fond sauge */
 
-  /* Gammes complètes, utilisables par Nuxt UI (app.config.ts) */
+  /* Gammes complètes : app.config.ts choisit laquelle sert de primary, secondary, neutral */
   --color-terracotta-50: #FDF5F2;
-  --color-terracotta-100: #F8DACE; /* peche */
+  --color-terracotta-100: #F8DACE;
+  /* peche */
   --color-terracotta-200: #F2BFAD;
   --color-terracotta-300: #E89C82;
   --color-terracotta-400: #DA7556;
   --color-terracotta-500: #C65A38;
-  --color-terracotta-600: #AE4325; /* terracotta */
-  --color-terracotta-700: #90351E; /* brique */
+  --color-terracotta-600: #AE4325;
+  /* terracotta */
+  --color-terracotta-700: #90351E;
+  /* brique */
   --color-terracotta-800: #742C1B;
   --color-terracotta-900: #5E2619;
-  --color-terracotta-950: #33110A; 
+  --color-terracotta-950: #33110A;
 
   --color-olive-50: #F4F6EF;
-  --color-olive-100: #E6EBDC;      /* sauge */
+  --color-olive-100: #E6EBDC;
+  /* sauge */
   --color-olive-200: #CDD6BA;
   --color-olive-300: #AEBC92;
   --color-olive-400: #8E9F6D;
   --color-olive-500: #718352;
   --color-olive-600: #606F44;
-  --color-olive-700: #505C38;      /* olive */
+  --color-olive-700: #505C38;
+  /* olive */
   --color-olive-800: #414A2F;
   --color-olive-900: #373E29;
   --color-olive-950: #1C2014;
 
   /* Gris chauds, du crème au brun */
-  --color-taupe-50: #FAF6EF;       /* creme */
+  --color-taupe-50: #FAF6EF;
+  /* creme */
   --color-taupe-100: #F3ECE2;
-  --color-taupe-200: #DFD2C5;      /* sable */
+  --color-taupe-200: #DFD2C5;
+  /* sable */
   --color-taupe-300: #C8B9AC;
   --color-taupe-400: #A69588;
   --color-taupe-500: #8A7A6E;
-  --color-taupe-600: #756359;      /* noisette */
+  --color-taupe-600: #756359;
+  /* noisette */
   --color-taupe-700: #5A4B42;
   --color-taupe-800: #3E332D;
   --color-taupe-900: #2A221E;
   --color-taupe-950: #1A1512;
 }
 
+/* Rôles propres à Mijote (bg-primary-soft…) : valeur du mode clair, .dark la remplace */
+@theme {
+  --color-primary-hover: var(--color-brique);
+  --color-primary-soft: var(--color-peche);
+  --color-on-primary-soft: var(--color-brique);
+  --color-favorite-soft: var(--color-rose-poudre);
+  --color-secondary-soft: var(--color-sauge);
+  --color-on-secondary-soft: var(--color-olive);
+  /* Encadré posé dans une carte (conseils photo, icônes des catégories) : se détache de bg-elevated */
+  --color-encart: var(--color-taupe-100);
+}
+
 :root {
-  /* Actions */
-  --ui-primary: var(--color-terracotta);
-  --ui-secondary: var(--color-olive);
+  /* Actions : quelle nuance de la palette choisie dans app.config.ts (Nuxt UI prendrait 500 par défaut) */
+  --ui-primary: var(--ui-color-primary-600);
+  --ui-secondary: var(--ui-color-secondary-700);
 
   /* Texte */
   --ui-text-dimmed: var(--color-taupe-400);
@@ -81,20 +112,12 @@
   --ui-border-muted: var(--color-taupe-100);
   --ui-border-accented: var(--color-taupe-300);
   --ui-border-inverted: var(--color-cacao);
-
-  /* Rôles propres à Mijote */
-  --mijote-primary-hover: var(--color-brique);
-  --mijote-primary-soft: var(--color-peche);
-  --mijote-on-primary-soft: var(--color-brique);
-  --mijote-favorite-soft: var(--color-rose-poudre);
-  --mijote-secondary-soft: var(--color-sauge);
-  --mijote-on-secondary-soft: var(--color-olive);
 }
 
 .dark {
   /* Actions : nuances plus claires pour rester lisibles sur fond sombre */
-  --ui-primary: var(--color-terracotta-400);
-  --ui-secondary: var(--color-olive-300);
+  --ui-primary: var(--ui-color-primary-400);
+  --ui-secondary: var(--ui-color-secondary-300);
 
   /* Texte */
   --ui-text-dimmed: var(--color-taupe-500);
@@ -117,21 +140,26 @@
   --ui-border-accented: var(--color-taupe-700);
   --ui-border-inverted: var(--color-creme);
 
-  /* Rôles propres à Mijote */
-  --mijote-primary-hover: var(--color-terracotta-300);
-  --mijote-primary-soft: var(--color-terracotta-950);
-  --mijote-on-primary-soft: var(--color-terracotta-300);
-  --mijote-favorite-soft: #3A1E1C;
-  --mijote-secondary-soft: var(--color-olive-900);
-  --mijote-on-secondary-soft: var(--color-olive-300);
+  /* Rôles propres à Mijote (remplacent les valeurs du @theme) */
+  --color-primary-hover: var(--color-terracotta-300);
+  --color-primary-soft: var(--color-terracotta-950);
+  --color-on-primary-soft: var(--color-terracotta-300);
+  --color-favorite-soft: #3A1E1C;
+  --color-secondary-soft: var(--color-olive-900);
+  --color-on-secondary-soft: var(--color-olive-300);
+  --color-encart: var(--color-taupe-800);
 }
 
-/* Rôles propres à Mijote, utilisables comme classes Tailwind (bg-primary-soft…) */
-@theme inline {
-  --color-primary-hover: var(--mijote-primary-hover);
-  --color-primary-soft: var(--mijote-primary-soft);
-  --color-on-primary-soft: var(--mijote-on-primary-soft);
-  --color-favorite-soft: var(--mijote-favorite-soft);
-  --color-secondary-soft: var(--mijote-secondary-soft);
-  --color-on-secondary-soft: var(--mijote-on-secondary-soft);
+/* Styles par défaut des balises (une classe posée sur la balise reste prioritaire) */
+@layer base {
+  h1 {
+    @apply text-4xl font-bold text-highlighted mb-6;
+  }
+}
+
+/* Contenu centré avec largeur max : à poser à la main sur ce qu'on veut centrer (classe Tailwind) */
+@utility section-center {
+  @apply mx-auto;
+  max-width: calc(30vw + 1400px);
+  padding-inline: max(1em, 4vw);
 }

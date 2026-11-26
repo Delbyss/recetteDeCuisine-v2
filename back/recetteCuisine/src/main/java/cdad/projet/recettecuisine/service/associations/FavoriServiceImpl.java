@@ -12,6 +12,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.util.Collection;
+import java.util.Set;
 
 /** Pas d'AbstractService : un favori n'a rien à modifier, seulement ajouter, retirer et lister les miens. */
 @Service
@@ -53,6 +55,14 @@ public class FavoriServiceImpl implements FavoriService {
     @Transactional
     public void retirer(Long recetteId) {
         favoris.findById(cle(recetteId)).ifPresent(favoris::delete);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Set<Long> parmiMesFavoris(Collection<Long> recetteIds) {
+        var moi = currentPersonne.optionalId();
+        if (moi == null || recetteIds.isEmpty()) return Set.of();
+        return favoris.findRecetteIdsParmi(moi, recetteIds);
     }
 
     @Override

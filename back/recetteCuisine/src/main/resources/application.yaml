@@ -62,6 +62,8 @@ app:
     refresh-ttl: 7d
     # Activer sous HTTPS en déploiement ; Secure est aussi activé sur une requête HTTPS directe.
     secure-cookie: ${AUTH_COOKIE_SECURE:false}
+    # Fronts autorisés à appeler login/refresh/logout (séparés par des virgules) ; le back lui-même l'est toujours.
+    allowed-origins: ${AUTH_ALLOWED_ORIGINS:http://localhost:3000}
   jeu-essai:
     # Données de démonstration créées au démarrage si la base est vide (comptes : voir init/JeuEssai).
     enabled: ${JEU_ESSAI:true}

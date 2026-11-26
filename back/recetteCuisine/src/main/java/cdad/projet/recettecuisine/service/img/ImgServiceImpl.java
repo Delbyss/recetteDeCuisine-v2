@@ -9,6 +9,7 @@ import cdad.projet.recettecuisine.service.commons.exceptions.BadRequestException
 import cdad.projet.recettecuisine.service.commons.exceptions.ConflictException;
 import cdad.projet.recettecuisine.service.commons.exceptions.ContentTooLargeException;
 import cdad.projet.recettecuisine.service.commons.exceptions.ForbiddenException;
+import cdad.projet.recettecuisine.service.commons.exceptions.NotFoundException;
 import cdad.projet.recettecuisine.service.commons.exceptions.ServiceException;
 
 import java.io.IOException;
@@ -65,6 +66,14 @@ public class ImgServiceImpl extends AbstractService<Img, Long, ImgRepository> im
     @Transactional(readOnly = true)
     public Fichier lireFichier(Long id) {
         var img = getById(id); // 404 si je ne peux pas la voir
+        return new Fichier(stockage.lire(img.getCleFichier()), img.getType());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Fichier lireFichierParCle(String cle) {
+        var img = repository.findByCleFichier(cle)
+                .orElseThrow(() -> new NotFoundException("L'image demandée est introuvable."));
         return new Fichier(stockage.lire(img.getCleFichier()), img.getType());
     }
 

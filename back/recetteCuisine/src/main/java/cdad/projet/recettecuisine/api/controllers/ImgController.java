@@ -51,9 +51,24 @@ public class ImgController {
     @ApiResponse(responseCode = "200", description = "Image (JPEG, PNG…)",
             content = @Content(mediaType = "image/*", schema = @Schema(type = "string", format = "binary")))
     public ResponseEntity<byte[]> fichier(@PathVariable Long id) {
-        var fichier = images.lireFichier(id);
+        return reponseFichier(images.lireFichier(id), CacheControl.maxAge(Duration.ofHours(1)).cachePrivate());
+    }
+
+    /**
+     * Le fichier par sa clé (imgFichier, auteurImgFichier… dans les réponses) : c'est l'adresse qu'utilise le front.
+     * Sans connexion, car une balise <img> n'envoie pas le jeton ; la clé aléatoire tient lieu de droit (ImgService).
+     * Le fichier d'une clé ne change jamais (nouvelle image = nouvelle clé) : gardé longtemps en cache.
+     */
+    @GetMapping("fichiers/{cle}")
+    @ApiResponse(responseCode = "200", description = "Image (JPEG, PNG…)",
+            content = @Content(mediaType = "image/*", schema = @Schema(type = "string", format = "binary")))
+    public ResponseEntity<byte[]> fichierParCle(@PathVariable String cle) {
+        return reponseFichier(images.lireFichierParCle(cle), CacheControl.maxAge(Duration.ofDays(365)).cachePrivate().immutable());
+    }
+
+    private static ResponseEntity<byte[]> reponseFichier(ImgService.Fichier fichier, CacheControl cache) {
         return ResponseEntity.ok()
-                .cacheControl(CacheControl.maxAge(Duration.ofHours(1)).cachePrivate())
+                .cacheControl(cache)
                 .contentType(MediaType.parseMediaType(fichier.type().getMediaType()))
                 .header("X-Content-Type-Options", "nosniff")
                 .body(fichier.octets());

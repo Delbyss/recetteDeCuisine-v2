@@ -4,8 +4,11 @@ import cdad.projet.recettecuisine.persistance.entities.recette.Etape;
 import cdad.projet.recettecuisine.persistance.entities.recette.Ingredient;
 import cdad.projet.recettecuisine.persistance.entities.recette.Recette;
 import cdad.projet.recettecuisine.persistance.entities.recette.Ustensile;
+import cdad.projet.recettecuisine.persistance.enums.Categorie;
+import cdad.projet.recettecuisine.persistance.enums.EtatRecette;
 import cdad.projet.recettecuisine.service.commons.Service;
 
+import java.time.LocalDate;
 import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -30,6 +33,14 @@ public interface RecetteService extends Service<Recette, Long> {
     /** 409 si la recette a déjà reçu un avis : son contenu (étapes, ingrédients, ustensiles, tags) est figé. */
     void requireContenuModifiable(Recette recette);
 
-    /** Les recettes visibles pour moi, filtrées par auteur et/ou par nom de tag (null = pas de filtre). */
-    Page<Recette> rechercher(Long auteurId, String tag, Pageable pageable);
+    /**
+     * Filtres de la liste, cumulables (null ou vide = pas de filtre) : auteur, noms de tags (la recette les a tous),
+     * état, mes favoris seulement, texte cherché dans
+     * le titre, le pseudo de l'auteur ou la description, catégorie, publication entre dateMin et dateMax (jours inclus).
+     */
+    record Filtres(Long auteurId, List<String> tags, EtatRecette etat, String recherche, Categorie categorie,
+            LocalDate dateMin, LocalDate dateMax, boolean mesFavoris) {}
+
+    /** Les recettes visibles pour moi, filtrées. */
+    Page<Recette> rechercher(Filtres filtres, Pageable pageable);
 }

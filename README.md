@@ -2,7 +2,8 @@
 
 ## Prérequis
 
-JDK 25, Docker et Docker Compose. Le Maven Wrapper du backend fournit la version
+JDK 25, et Docker + Docker Compose ou Podman (paquets `podman`, `podman-compose`,
+`podman-docker` : la commande `docker` appelle Podman). Le Maven Wrapper du backend fournit la version
 de Maven utilisée par le projet.
 
 ## Démarrer
@@ -13,8 +14,10 @@ de Maven utilisée par le projet.
 docker compose up -d --wait
 ```
 
-Si Docker répond « permission denied », utiliser `sudo docker compose up -d --wait`.
-Si le service est arrêté : `sudo systemctl start docker`.
+Avec Podman (sans root) : activer une fois le socket utilisateur, utilisé par
+`docker compose` : `systemctl --user enable --now podman.socket`.
+Avec Docker, si la commande répond « permission denied » : `sudo docker compose up -d --wait` ;
+si le service est arrêté : `sudo systemctl start docker`.
 
 Puis dans `back/recetteCuisine` :
 
@@ -86,7 +89,7 @@ Arrêter Java avec Ctrl+C, puis à la racine :
 docker compose down
 ```
 
-Utiliser également `sudo` ici si l'accès à Docker le nécessite.
+Avec Docker, utiliser également `sudo` ici si l'accès le nécessite (inutile avec Podman).
 
 PostgreSQL utilise le volume Docker nommé `recette_cuisine_data` : son contenu
 survit à l'arrêt et à la recréation des conteneurs (`docker compose down` le conserve).

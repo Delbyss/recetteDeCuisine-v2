@@ -35,6 +35,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
+import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.Formula;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -164,6 +165,17 @@ public class Recette extends BaseAbstractPersistable<Long> {
         @Setter(AccessLevel.NONE)
         private Double noteMoyenne;
 
+        /**
+         * Popularité : vues + 2 × commentaires (non supprimés) + (note moyenne − 2,8) × nombre d'avis, écrit
+         * somme(étoiles − 2,8) (même valeur, moyenne non arrondie) : une recette notée sous 2,8 perd des points.
+         * Calcul SQL à la lecture, comme nombreVues ; sert au tri ?sort=popularite,desc.
+         */
+        @Formula("((select count(*) from consultations c where c.recette_id = id)"
+                        + " + 2 * (select count(*) from commentaires co where co.recette_id = id and co.supprime = false)"
+                        + " + coalesce((select sum(a.etoiles - 2.8) from avis a where a.recette_id = id), 0))")
+        @Setter(AccessLevel.NONE)
+        private double popularite;
+
         private static final int MAX_INGREDIENTS = 50;
 
         @NotNull(message = "Les ingrédients doivent être un tableau, éventuellement vide.")
@@ -192,6 +204,8 @@ public class Recette extends BaseAbstractPersistable<Long> {
 
         @NotNull(message = "Les tags doivent être un tableau, éventuellement vide.")
         @Size(max = MAX_TAGS, message = "Pas plus de " + MAX_TAGS + " tags par recette.")
+        // Liste de recettes : les tags de toute la page en une requête, pas une par recette (une page = 100 au plus)
+        @BatchSize(size = 100)
         @OneToMany(mappedBy = "recette", cascade = CascadeType.REMOVE)
         private List<RecetteTag> tags = new ArrayList<>();
 

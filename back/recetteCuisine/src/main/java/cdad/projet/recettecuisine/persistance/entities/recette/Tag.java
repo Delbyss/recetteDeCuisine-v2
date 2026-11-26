@@ -13,8 +13,11 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
+import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.Formula;
 
+// Tags lus depuis une liste de recettes : chargés ensemble (même raison que Recette.tags)
+@BatchSize(size = 100)
 @Entity
 @Table(name = "tags", uniqueConstraints = @UniqueConstraint(name = "uk_tags_nom", columnNames = "nom"))
 @Getter

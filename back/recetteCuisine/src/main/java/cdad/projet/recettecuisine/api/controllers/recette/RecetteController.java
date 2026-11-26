@@ -10,13 +10,19 @@ import cdad.projet.recettecuisine.api.mappers.associations.ConsultationMapper;
 import cdad.projet.recettecuisine.api.mappers.commons.EntityReferences;
 import cdad.projet.recettecuisine.api.mappers.recette.RecetteMapper;
 import cdad.projet.recettecuisine.persistance.entities.recette.Recette;
+import cdad.projet.recettecuisine.persistance.enums.Categorie;
+import cdad.projet.recettecuisine.persistance.enums.EtatRecette;
 import cdad.projet.recettecuisine.service.associations.ConsultationService;
+import cdad.projet.recettecuisine.service.associations.FavoriService;
 import cdad.projet.recettecuisine.service.recette.RecetteService;
 
 import jakarta.validation.Valid;
+import java.time.LocalDate;
+import java.util.List;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PagedModel;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -33,14 +39,16 @@ public class RecetteController extends CrudControllerSupport<Recette, Long, Rece
     private final RecetteMapper recetteMapper;
     private final ConsultationService consultations;
     private final ConsultationMapper consultationMapper;
+    private final FavoriService favoris;
 
     public RecetteController(RecetteService service, RecetteMapper mapper, EntityReferences references,
-            ConsultationService consultations, ConsultationMapper consultationMapper) {
+            ConsultationService consultations, ConsultationMapper consultationMapper, FavoriService favoris) {
         super(service, mapper, references);
         this.recettes = service;
         this.recetteMapper = mapper;
         this.consultations = consultations;
         this.consultationMapper = consultationMapper;
+        this.favoris = favoris;
     }
 
     /**
@@ -54,18 +62,34 @@ public class RecetteController extends CrudControllerSupport<Recette, Long, Rece
     }
 
     /**
-     * Les recettes visibles, avec filtres facultatifs : ?auteurId= (« mes recettes » : mon id) et ?tag= (nom du tag,
-     * casse indifférente). Aucun résultat : page vide, pas 404.
+     * Les recettes visibles, avec filtres facultatifs et cumulables : ?auteurId= (« mes recettes » : mon id),
+     * ?tag=Four,Rapide (la recette a tous ces tags, casse indifférente), ?etat=, ?recherche= (texte contenu dans le titre, le pseudo de
+     * l'auteur ou la description, casse indifférente), ?categorie=PLAT, ?dateMin= et ?dateMax= (jours de
+     * publication inclus, format 2026-01-31), ?favori=true (mes favoris seulement ; pas connecté : aucun).
+     * Tri par popularité : ?sort=popularite,desc. Aucun résultat : page vide, pas 404. Chaque recette dit si elle
+     * est dans mes favoris (une requête de plus pour toute la page).
      */
     @GetMapping
     public ResponseEntity<PagedModel<RecetteResumeDto>> getAll(@RequestParam(required = false) Long auteurId,
-            @RequestParam(required = false) String tag, @ParameterObject Pageable pageable) {
-        var page = recettes.rechercher(auteurId, tag, triable(pageable, RecetteResumeDto.class));
-        return ResponseEntity.ok(new PagedModel<>(page.map(recetteMapper::toResumeDto)));
+            @RequestParam(required = false) List<String> tag, @RequestParam(required = false) EtatRecette etat,
+            @RequestParam(required = false) String recherche, @RequestParam(required = false) Categorie categorie,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateMin,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateMax,
+            @RequestParam(defaultValue = "false") boolean favori, @ParameterObject Pageable pageable) {
+        var filtres = new RecetteService.Filtres(auteurId, tag, etat, recherche, categorie, dateMin, dateMax, favori);
+        var page = recettes.rechercher(filtres, triable(pageable, RecetteResumeDto.class)).map(recetteMapper::toResumeDto);
+        var mesFavoris = favoris.parmiMesFavoris(page.getContent().stream().map(RecetteResumeDto::getId).toList());
+        page.forEach(recette -> recette.setFavori(mesFavoris.contains(recette.getId())));
+        return ResponseEntity.ok(new PagedModel<>(page));
     }
 
+    /** Le détail dit aussi si la recette est dans mes favoris (cœur de la page). */
     @GetMapping("{id}/")
-    public ResponseEntity<RecetteLectureDto> getById(@PathVariable Long id) { return read(id); }
+    public ResponseEntity<RecetteLectureDto> getById(@PathVariable Long id) {
+        var recette = recetteMapper.toDto(recettes.getById(id));
+        recette.setFavori(favoris.parmiMesFavoris(List.of(id)).contains(id));
+        return ResponseEntity.ok(recette);
+    }
 
     @PostMapping
     public ResponseEntity<RecetteLectureDto> post(@Valid @RequestBody RecetteEcritureDto request) {

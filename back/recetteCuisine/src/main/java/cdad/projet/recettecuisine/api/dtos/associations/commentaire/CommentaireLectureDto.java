@@ -26,6 +26,11 @@ public class CommentaireLectureDto extends DtoBase {
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private Long auteurImgId;
 
+    /** Fichier de l'image de l'auteur (clé aléatoire), null sans image : le front l'affiche par /images/fichiers/{clé}, sans connexion. */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @CopieContraintes.Exclude
+    private String auteurImgFichier;
+
     private String texte;
 
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
@@ -39,7 +44,7 @@ public class CommentaireLectureDto extends DtoBase {
 /*
 ================ RAPPORT DE COPIE ================
 Source : cdad.projet.recettecuisine.persistance.entities.associations.Commentaire
-Compilation : 05/11/2026 13:41:01
+Compilation : 26/11/2026 11:16:12
 
 --- ATTRIBUTS SOURCE NON PRIS EN COMPTE PAR LA COPIE ---
     Personne auteur
@@ -51,5 +56,6 @@ Compilation : 05/11/2026 13:41:01
     Long auteurId
     String auteurPseudo
     Long auteurImgId
+    String auteurImgFichier
 ============== FIN DU RAPPORT ===================
 */
