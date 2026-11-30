@@ -2,7 +2,7 @@ import { monCompte } from '~/client-api/personne/monCompte'
 
 // Actions réservées aux personnes connectées (favori, avis, commentaire…), sans « if » dans chaque page.
 
-// Connecté : action ; sinon : sinon (le plus souvent demanderConnexion).
+// Connecté : action ; sinon :  (le plus souvent demanderConnexion).
 export function siConnecte(action: () => unknown, sinon: () => unknown) {
   return monCompte.estConnecte ? action() : sinon()
 }

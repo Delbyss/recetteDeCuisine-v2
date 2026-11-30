@@ -85,6 +85,11 @@ function lignes(textes: string[]) {
   return textes.map(texte => texte.trim()).filter(Boolean)
 }
 
+// Nombre de lignes remplies (les lignes vides ou faites d'espaces ne comptent pas)
+export function nombreLignes(textes: string[]) {
+  return lignes(textes).length
+}
+
 // Nom de tag accepté par le back (lettres, chiffres, _) : « Sans gluten » → « Sans_gluten »
 export function nomTag(texte: string) {
   return texte.trim().replace(/[\s-]+/g, '_').replace(/[^\p{L}\p{N}_]/gu, '')

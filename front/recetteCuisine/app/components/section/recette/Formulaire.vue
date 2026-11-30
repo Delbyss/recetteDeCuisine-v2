@@ -21,7 +21,8 @@ const DUREES = [
   { cle: 'reposMinutes', label: 'Repos', icon: 'i-lucide-hourglass', aide: 'Pâte, marinade, frigo…' }
 ] as const
 
-const nombre = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`
+// « 1 étape », « 3 étapes »
+const textePluriel = (nombre: number, mot: string) => `${nombre} ${mot}${nombre > 1 ? 's' : ''}`
 </script>
 
 <template>
@@ -96,7 +97,8 @@ const nombre = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`
                 variant="outline"
                 @click="saisie.imgId = undefined; saisie.imgFichier = undefined"
               />
-              <span class="self-center text-sm text-muted">ou déposez-en une nouvelle ci-dessous pour la remplacer.</span>
+              <span class="self-center text-sm text-muted">ou déposez-en une nouvelle ci-dessous pour la
+                remplacer.</span>
             </div>
           </div>
           <UFileUpload
@@ -117,7 +119,8 @@ const nombre = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`
               <UIcon
                 name="i-lucide-sun"
                 class="mt-0.5 shrink-0 text-primary"
-              />Lumière naturelle, près d'une fenêtre, sans flash.
+              />Lumière naturelle, près d'une fenêtre,
+              sans flash.
             </li>
             <li class="flex gap-2">
               <UIcon
@@ -129,7 +132,8 @@ const nombre = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`
               <UIcon
                 name="i-lucide-utensils-crossed"
                 class="mt-0.5 shrink-0 text-primary"
-              />Une assiette servie, prête à déguster.
+              />Une assiette servie, prête
+              à déguster.
             </li>
           </ul>
         </aside>
@@ -162,6 +166,7 @@ const nombre = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`
             :min="0"
             :max="L.dureeMax"
             :step="5"
+            :step-snapping="false"
             placeholder="0"
             class="w-full"
           />
@@ -203,7 +208,7 @@ const nombre = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`
       icon="i-lucide-shopping-basket"
       importance="essentiel"
       description="Une ligne par ingrédient, avec sa quantité : « 250 g de farine », « sel, poivre »."
-      :compteur="nombre(saisie.ingredients.filter(i => i.trim()).length, 'ingrédient')"
+      :compteur="textePluriel(nombreLignes(saisie.ingredients), 'ingrédient')"
     >
       <WidgetFormulaireListeTextes
         v-model="saisie.ingredients"
@@ -219,7 +224,7 @@ const nombre = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`
       icon="i-lucide-list-ordered"
       importance="essentiel"
       description="Une action par étape, avec les durées et températures utiles."
-      :compteur="nombre(saisie.etapes.filter(e => e.trim()).length, 'étape')"
+      :compteur="textePluriel(nombreLignes(saisie.etapes), 'étape')"
     >
       <WidgetFormulaireListeTextes
         v-model="saisie.etapes"
